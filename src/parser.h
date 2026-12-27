@@ -1,24 +1,15 @@
 #pragma once
-#include <fstream>
 #include <memory>
-#include <sstream>
+#include "builtins.h"
 #include "lexer.h"
 
 struct Node {
     string kind;
     string text;
-    int line;
+    Loc loc;
     vector<unique_ptr<Node>> kids;
 };
 using Ptr = unique_ptr<Node>;
-
-string readFile(const string& path) {
-    ifstream file(path);
-    if (!file) throw "File nahi mili: " + path;
-    stringstream buffer;
-    buffer << file.rdbuf();
-    return buffer.str();
-}
 
 struct Parser {
     vector<Token> tokens;
@@ -32,7 +23,7 @@ struct Parser {
         if (t.type != Type::END) pos++;
         return t;
     }
-    void fail(const string& msg) { throw at(peek().line) + msg; }
+    void fail(const string& msg) { throw at(peek().loc) + msg; }
 
     // is the next token this keyword or symbol?
     bool check(const string& s) {
@@ -52,8 +43,8 @@ struct Parser {
         return next().text;
     }
     Ptr make(const string& kind, const string& text = "") {
-        int line = tokens[pos > 0 ? pos - 1 : 0].line;
-        return Ptr(new Node{kind, text, line, {}});
+        Loc loc = tokens[pos > 0 ? pos - 1 : 0].loc;
+        return Ptr(new Node{kind, text, loc, {}});
     }
 
     void program(Node& root) {
@@ -71,7 +62,13 @@ struct Parser {
         if (!loaded.insert(path).second) return;  // already there
         size_t slash = path.rfind('/');
         string dir = slash == string::npos ? "" : path.substr(0, slash + 1);
-        Parser other{lex(readFile(path)), dir, loaded};
+        string source;
+        try {
+            source = readFile(path);
+        } catch (const string& error) {
+            fail(error);
+        }
+        Parser other{lex(source, addFile(path)), dir, loaded};
         other.program(root);
     }
 
@@ -149,7 +146,7 @@ struct Parser {
         if (match("bahar")) {  // bahar x
             string var = name();
             return make("bahar", var);
-              }
+        }
         if (match("roko")) return make("roko");
         if (match("agla")) return make("agla");
         if (match("wapas")) {
@@ -250,8 +247,9 @@ struct Parser {
 
     Ptr primary() {
         Token t = peek();
-        if (match("sach")) return make("number", "1");
-        if (match("jhooth")) return make("number", "0");
+        if (match("sach")) return make("bool", "sach");
+        if (match("jhooth")) return make("bool", "jhooth");
+        if (match("khali")) return make("khali");
         if (t.type == Type::NUMBER) { next(); return make("number", t.text); }
         if (t.type == Type::STRING) { next(); return make("string", t.text); }
         if (t.type == Type::NAME) {

@@ -7,19 +7,34 @@ using namespace std;
 
 enum class Type { KEYWORD, NAME, NUMBER, STRING, SYMBOL, END };
 
-struct Token {
-    Type type;
-    string text;
+struct Loc {  // where something is in your code
+    int file;
     int line;
 };
 
-string at(int line) { return "Line " + to_string(line) + ": "; }
+vector<string> fileNames;  // every script that was read
 
-vector<Token> lex(const string& src) {
+int addFile(const string& name) {
+    fileNames.push_back(name);
+    return fileNames.size() - 1;
+}
+
+string at(Loc loc) {
+    return fileNames[loc.file] + " line " + to_string(loc.line) + ": ";
+}
+
+struct Token {
+    Type type;
+    string text;
+    Loc loc;
+};
+
+vector<Token> lex(const string& src, int file) {
     static const set<string> keywords = {
         "rakho", "dikhao", "agar", "warna", "jabtak", "har", "mein",
         "roko", "agla", "kaam", "wapas", "aur", "ya", "nahi", "lao",
-        "sach", "jhooth", "koshish", "pakdo", "phenko", "bahar"};
+        "sach", "jhooth",
+        "koshish", "pakdo", "phenko", "bahar", "khali"};
     vector<Token> out;
     size_t i = 0;
     int line = 1;
@@ -45,14 +60,14 @@ vector<Token> lex(const string& src) {
                 i++;
                 while (digit(i)) i++;
             }
-            out.push_back({Type::NUMBER, src.substr(start, i - start), line});
+            out.push_back({Type::NUMBER, src.substr(start, i - start), {file, line}});
         }
         else if (letter(i)) {
             size_t start = i;
             while (letter(i)) i++;
             string word = src.substr(start, i - start);
             Type t = keywords.count(word) ? Type::KEYWORD : Type::NAME;
-            out.push_back({t, word, line});
+            out.push_back({t, word, {file, line}});
         }
         else if (c == '"') {
             string text;
@@ -63,30 +78,30 @@ vector<Token> lex(const string& src) {
                     if (e == 'n') text += '\n';
                     else if (e == 't') text += '\t';
                     else if (e == '"' || e == '\\') text += e;
-                    else throw at(line) + "galat \\ code";
+                    else throw at({file, line}) + "galat \\ code";
                 } else {
                     text += src[i];
                 }
                 i++;
             }
             if (i >= src.size() || src[i] != '"')
-                throw at(line) + "string band nahi hui";
-            out.push_back({Type::STRING, text, line});
+                throw at({file, line}) + "string band nahi hui";
+            out.push_back({Type::STRING, text, {file, line}});
             i++;
         }
         else {
             string two = src.substr(i, 2);
             if (two == "==" || two == "!=" || two == ">=" || two == "<=") {
-                out.push_back({Type::SYMBOL, two, line});
+                out.push_back({Type::SYMBOL, two, {file, line}});
                 i += 2;
             } else if (string("+-*/%=<>(){}[],:").find(c) != string::npos) {
-                out.push_back({Type::SYMBOL, string(1, c), line});
+                out.push_back({Type::SYMBOL, string(1, c), {file, line}});
                 i++;
             } else {
-                throw at(line) + "anjaan character " + c;
+                throw at({file, line}) + "anjaan character " + c;
             }
         }
     }
-    out.push_back({Type::END, "", line});
+    out.push_back({Type::END, "", {file, line}});
     return out;
 }

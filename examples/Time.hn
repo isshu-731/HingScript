@@ -1,0 +1,7 @@
+rakho n = 5
+jabtak n > 0 {
+    dikhao n, "...\n"
+    ruko(1)
+    rakho n = n - 1
+}
+dikhao "Time khatam! ", tareekh(), "\n"

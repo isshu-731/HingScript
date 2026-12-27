@@ -1,0 +1,13 @@
+rakho kaam_list = []
+jabtak sach {
+    rakho x = saaf(poocho("Task (band = exit): "))
+    agar x == "band" { roko }
+    agar x == "" { agla }
+    jodo(kaam_list, x)
+}
+rakho i = 1
+har item mein kaam_list {
+    dikhao i, ". ", item, "\n"
+    rakho i = i + 1
+}
+likho("tasks.txt", milao(kaam_list, "\n"))

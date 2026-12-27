@@ -1,4 +1,4 @@
-# HingScript Guide
+# HingScript Guide (v1.2)
 
 Files end in `.hn`. Comments start with `#`.
 
@@ -14,14 +14,16 @@ rakho n = poocho("Number? ")
 ```
 rakho x = 5
 rakho naam = "Ravi"
-rakho ok = sach               # sach = 1, jhooth = 0
+rakho ok = sach               # or jhooth
+rakho kuch = khali            # empty
+dikhao kism(x), "\n"          # number
 ```
 
 ## Operators
 
 `+ - * / %`  `== != < > <= >=`  `aur` `ya` `nahi`
 
-`+` also joins text. Use `text(5)` or `number("5")` to convert.
+`+` also joins text. Convert with `text(5)` or `number("5")`.
 
 ## Conditions
 
@@ -51,10 +53,10 @@ har item mein [1, 2, 3] { dikhao item, "\n" }
 ## Lists and dictionaries
 
 ```
-rakho l = [1, 2]
-jodo(l, 3)
+rakho l = [3, 1, 2]
+jodo(l, 4)                    # add
 rakho l[0] = 10
-dikhao l, lambai(l), nikalo(l), "\n"
+dikhao kram(l), lambai(l), nikalo(l), "\n"
 
 rakho d = {"naam": "Ravi"}
 rakho d["umar"] = 20
@@ -75,8 +77,6 @@ kaam jod(a) {
 dikhao jod(5), "\n"
 ```
 
-Without `bahar`, `rakho` inside a function makes a local variable.
-
 ## Errors
 
 ```
@@ -94,3 +94,18 @@ likho("a.txt", "hello")
 dikhao padho("a.txt"), "\n"
 lao "lib.hn"                  # looks beside the current script
 ```
+
+## Built-ins
+
+| Use | Names |
+|---|---|
+| Time | `ruko(sec)` `samay()` `tareekh()` |
+| Random | `random(low, high)` |
+| Maths | `jad(x)` `ghaat(x, y)` `gol(x)` `neeche(x)` `upar(x)` `abs(x)` `min(a, b)` `max(a, b)` |
+| Split, join | `todo(text, sep)` `milao(list, sep)` |
+| Text | `bade(t)` `chhote(t)` `saaf(t)` `dhundo(t, part)` `badlo(t, old, new)` `hissa(t, start, len)` |
+
+## Interactive mode
+
+Run `./hing`, type code, and `band` to exit.
+Keep `} warna {` on one line there.

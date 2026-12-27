@@ -1,6 +1,5 @@
 #pragma once
 #include <cmath>
-#include <fstream>
 #include <iostream>
 #include "compiler.h"
 
@@ -23,20 +22,18 @@ struct VM {
     const Program& program;
     vector<Value> stack;
     vector<Frame> frames;
-    int line = 0;
+    Loc loc = {0, 0};  // of the instruction now running
     vector<Handler> handlers;
+    bool midLine = false;  // did the last print end without \n?
 
-    void fail(const string& msg) { throw at(line) + msg; }
+    void fail(const string& msg) { throw at(loc) + msg; }
     Value pop() {
         Value v = move(stack.back());
         stack.pop_back();
         return v;
     }
-    void need(const Value& v, Kind kind, const string& what) {
-        if (v.kind != kind) fail(what + " chahiye");
-    }
     size_t position(const Value& i, size_t size) {
-        need(i, Kind::NUMBER, "index mein number");
+        if (i.kind != Kind::NUMBER) fail("index mein number chahiye");
         if (i.num < 0 || i.num >= size || i.num != floor(i.num))
             fail("galat index " + show(i));
         return (size_t)i.num;
@@ -47,13 +44,15 @@ struct VM {
         Value b = pop();
         Value& a = stack.back();  // the answer replaces it
         if (op == Op::EQ || op == Op::NE) {
-            a = Value(same(a, b) == (op == Op::EQ) ? 1.0 : 0.0);
+            a = Value::boolean(same(a, b) == (op == Op::EQ));
             return;
         }
         if (a.kind == Kind::TEXT && b.kind == Kind::TEXT) {
             if (op == Op::ADD) { a.text += b.text; return; }
-            if (op == Op::LT) { a = Value(a.text < b.text ? 1.0 : 0.0); return; }
-            if (op == Op::GT) { a = Value(a.text > b.text ? 1.0 : 0.0); return; }
+            if (op == Op::LT) { a = Value::boolean(a.text < b.text); return; }
+            if (op == Op::GT) { a = Value::boolean(a.text > b.text); return; }
+            if (op == Op::LE) { a = Value::boolean(a.text <= b.text); return; }
+            if (op == Op::GE) { a = Value::boolean(a.text >= b.text); return; }
         }
         if (a.kind != Kind::NUMBER || b.kind != Kind::NUMBER)
             fail("is hisaab ke liye do number chahiye");
@@ -66,10 +65,10 @@ struct VM {
             case Op::MUL: a.num = x * y; break;
             case Op::DIV: a.num = x / y; break;
             case Op::MOD: a.num = fmod(x, y); break;
-            case Op::LT: a.num = x < y; break;
-            case Op::GT: a.num = x > y; break;
-            case Op::LE: a.num = x <= y; break;
-            default: a.num = x >= y; break;
+            case Op::LT: a = Value::boolean(x < y); break;
+            case Op::GT: a = Value::boolean(x > y); break;
+            case Op::LE: a = Value::boolean(x <= y); break;
+            default: a = Value::boolean(x >= y); break;
         }
     }
 
@@ -78,86 +77,10 @@ struct VM {
             return (*box.list)[position(key, box.list->size())];
         if (box.kind == Kind::TEXT)
             return Value(string(1, box.text[position(key, box.text.size())]));
-        need(box, Kind::DICT, "list, text ya dictionary");
+        if (box.kind != Kind::DICT) fail("list, text ya dictionary chahiye");
         auto it = box.dict->find(show(key));
         if (it == box.dict->end()) fail("chabi nahi mili: " + show(key));
         return it->second;
-    }
-
-    Value keys(const Value& d) {
-        need(d, Kind::DICT, "dictionary");
-        Value out;
-        out.kind = Kind::LIST;
-        out.list = make_shared<List>();
-        for (const auto& pair : *d.dict) out.list->push_back(Value(pair.first));
-        return out;
-    }
-
-    Value builtin(const string& fn, const List& a) {
-        auto count = [&](size_t n) {
-            if (a.size() != n)
-                fail(fn + " ko " + to_string(n) + " value chahiye");
-        };
-        if (fn == "poocho") {
-            if (a.size() > 1) fail("poocho ko 1 se zyada value nahi");
-            if (!a.empty()) cout << show(a[0]) << flush;
-            string s;
-            getline(cin, s);
-            double n;
-            return toNumber(s, n) ? Value(n) : Value(s);
-        }
-        if (fn == "#items") {
-            if (a[0].kind == Kind::DICT) return keys(a[0]);
-            if (a[0].kind == Kind::NUMBER) fail("har ko list chahiye");
-            return a[0];
-        }
-        if (fn == "lambai") {
-            count(1);
-            if (a[0].kind == Kind::LIST) return Value((double)a[0].list->size());
-            if (a[0].kind == Kind::DICT) return Value((double)a[0].dict->size());
-            need(a[0], Kind::TEXT, "list ya text");
-            return Value((double)a[0].text.size());
-        }
-        if (fn == "jodo") {
-            count(2);
-            need(a[0], Kind::LIST, "list");
-            a[0].list->push_back(a[1]);
-            return Value();
-        }
-        if (fn == "nikalo") {
-            count(1);
-            need(a[0], Kind::LIST, "list");
-            if (a[0].list->empty()) fail("list khali hai");
-            Value last = a[0].list->back();
-            a[0].list->pop_back();
-            return last;
-        }
-        if (fn == "number") {
-            count(1);
-            double n;
-            if (!toNumber(show(a[0]), n)) fail("number nahi hai: " + show(a[0]));
-            return Value(n);
-        }
-        if (fn == "text") { count(1); return Value(show(a[0])); }
-        if (fn == "chabi") { count(1); return keys(a[0]); }
-        if (fn == "hai") {
-            count(2);
-            need(a[0], Kind::DICT, "dictionary");
-            return Value(a[0].dict->count(show(a[1])) ? 1.0 : 0.0);
-        }
-        if (fn == "padho") {
-            count(1);
-            return Value(readFile(show(a[0])));
-        }
-        if (fn == "likho") {
-            count(2);
-            ofstream file(show(a[0]));
-            file << show(a[1]);
-            if (!file) fail("file likh nahi paye");
-            return Value();
-        }
-        fail("kaam nahi mila: " + fn);
-        return Value();
     }
 
     void load(const Slot& slot, const Instr& in) {
@@ -169,7 +92,12 @@ struct VM {
         List args(stack.end() - in.arg, stack.end());
         stack.resize(stack.size() - in.arg);
         if (!in.fn) {  // not your kaam, so it must be built in
-            stack.push_back(builtin(in.name, args));
+            try {
+                stack.push_back(callBuiltin(in.name, args));
+            } catch (const string& error) {
+                fail(error);  // add the file and line
+            }
+            if (in.name == "poocho") midLine = false;
             return;
         }
         const Function& f = *in.fn;
@@ -182,8 +110,15 @@ struct VM {
         frames.push_back(move(fresh));
     }
 
+    // runs program.main; global variables stay for the next run
     void run() {
-        frames.push_back({&program.main, 0, vector<Slot>(program.globals)});
+        if (frames.empty()) frames.push_back({nullptr, 0, {}});
+        frames.resize(1);
+        frames[0].code = &program.main;
+        frames[0].ip = 0;
+        frames[0].vars.resize(program.globals);
+        stack.clear();
+        handlers.clear();
         while (true) {
             try {
                 if (!step()) break;
@@ -204,7 +139,7 @@ struct VM {
         Frame& frame = frames.back();
         if (frame.ip >= frame.code->size()) return false;
         const Instr& in = (*frame.code)[frame.ip++];
-        line = in.line;
+        loc = in.loc;
         switch (in.op) {
             case Op::PUSH: stack.push_back(in.value); break;
             case Op::LOAD_GLOBAL: load(frames.front().vars[in.arg], in); break;
@@ -227,22 +162,26 @@ struct VM {
                 break;
             case Op::NEGATIVE: {
                 Value v = pop();
-                need(v, Kind::NUMBER, "number");
+                if (v.kind != Kind::NUMBER) fail("number chahiye");
                 stack.push_back(Value(-v.num));
                 break;
             }
             case Op::NOT:
-                stack.push_back(Value(truth(pop()) ? 0.0 : 1.0));
+                stack.push_back(Value::boolean(!truth(pop())));
                 break;
-            case Op::PRINT: cout << show(pop()); break;
+            case Op::PRINT: {
+                string out = show(pop());
+                if (!out.empty()) midLine = out.back() != '\n';
+                cout << out;
+                break;
+            }
             case Op::JUMP: frame.ip = in.arg; break;
             case Op::JUMP_IF_FALSE:
                 if (!truth(pop())) frame.ip = in.arg;
                 break;
             case Op::LIST: {
-                Value v;
-                v.kind = Kind::LIST;
-                v.list = make_shared<List>(stack.end() - in.arg, stack.end());
+                Value v = Value::makeList(
+                    List(stack.end() - in.arg, stack.end()));
                 stack.resize(stack.size() - in.arg);
                 stack.push_back(v);
                 break;
@@ -268,7 +207,7 @@ struct VM {
                 if (box.kind == Kind::LIST) {
                     (*box.list)[position(key, box.list->size())] = v;
                 } else {
-                    need(box, Kind::DICT, "list ya dictionary");
+                    if (box.kind != Kind::DICT) fail("list ya dictionary chahiye");
                     (*box.dict)[show(key)] = v;
                 }
                 break;

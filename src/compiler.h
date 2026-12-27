@@ -13,7 +13,7 @@ struct Function;
 
 struct Instr {
     Op op;
-    int line;
+    Loc loc;
     string name;   // variable or function name
     size_t arg;    // slot number, jump address or item count
     Value value;   // for PUSH
@@ -41,13 +41,6 @@ struct Program {
     size_t globals = 0;
 };
 
-bool isBuiltin(const string& n) {
-    static const set<string> names = {
-        "poocho", "lambai", "jodo", "nikalo", "number", "text",
-        "chabi", "hai", "padho", "likho"};
-    return names.count(n) > 0;
-}
-
 struct Loop {
     int tries;                         // koshish open outside the loop
     vector<size_t> breaks, continues;  // jumps to fill in later
@@ -71,12 +64,12 @@ struct Compiler {
     int hidden = 0;
     int tries = 0;  // how many koshish blocks we are inside
 
-    size_t add(Op op, int line, const string& name = "", size_t arg = 0,
+    size_t add(Op op, Loc line, const string& name = "", size_t arg = 0,
                Value v = Value()) {
         code.push_back({op, line, name, arg, v});
         return code.size() - 1;
     }
-    void load(const string& name, int line) {
+    void load(const string& name, Loc line) {
         size_t g = slotOf(globals, name);
         auto local = locals.find(name);
         if (local == locals.end()) {
@@ -86,9 +79,11 @@ struct Compiler {
             code.back().global = g;  // used if the local is not set yet
         }
     }
-    void store(const string& name, int line) {
-        if (inKaam && !outer.count(name)) add(Op::STORE_LOCAL, line, name, slotOf(locals, name));
-        else add(Op::STORE_GLOBAL, line, name, slotOf(globals, name));
+    void store(const string& name, Loc line) {
+        if (inKaam && !outer.count(name))
+            add(Op::STORE_LOCAL, line, name, slotOf(locals, name));
+        else
+            add(Op::STORE_GLOBAL, line, name, slotOf(globals, name));
     }
     void findOuter(const Node& n) {
         if (n.kind == "bahar") outer.insert(n.text);
@@ -108,12 +103,16 @@ struct Compiler {
 
     void emit(const Node& n) {
         const string& k = n.kind;
-        int line = n.line;
+        Loc line = n.loc;
 
         if (k == "program" || k == "block") {
             kids(n);
         } else if (k == "number") {
             add(Op::PUSH, line, "", 0, Value(strtod(n.text.c_str(), nullptr)));
+        } else if (k == "bool") {
+            add(Op::PUSH, line, "", 0, Value::boolean(n.text == "sach"));
+        } else if (k == "khali") {
+            add(Op::PUSH, line);
         } else if (k == "string") {
             add(Op::PUSH, line, "", 0, Value(n.text));
         } else if (k == "name") {
@@ -160,7 +159,7 @@ struct Compiler {
             add(Op::NOT, line);
             size_t end = add(Op::JUMP, line);
             here(skip);
-            add(Op::PUSH, line, "", 0, Value(k == "ya" ? 1.0 : 0.0));
+            add(Op::PUSH, line, "", 0, Value::boolean(k == "ya"));
             here(end);
         } else if (k == "agar") {
             emit(*n.kids[0]);
@@ -213,7 +212,7 @@ struct Compiler {
             else kids(n);
             add(Op::RETURN, line);
         } else if (k == "bahar") {
-            // no bytecode, it only changes where rakho stores
+            // no bytecode needed, it only changes where rakho stores
             if (!inKaam) throw at(line) + "bahar sirf kaam ke andar";
         } else if (k == "kaam") {
             throw at(line) + "kaam yahan nahi ban sakta";
@@ -231,7 +230,7 @@ struct Compiler {
 
     // har x mein seq  is a jabtak loop with two secret variables
     void forLoop(const Node& n) {
-        int line = n.line;
+        Loc line = n.loc;
         string id = to_string(hidden++);
         string seq = "#seq" + id, i = "#i" + id;
         emit(*n.kids[0]);
@@ -271,30 +270,31 @@ void link(Code& code, const Program& program) {
     }
 }
 
-Program compile(const Node& root) {
-    Program program;
-    Slots globals;
+// adds to a program; interactive mode calls this again and again
+void compile(const Node& root, Program& program, Slots& globals,
+             bool interactive) {
     Compiler top{globals};
     for (const auto& n : root.kids) {
         if (n->kind != "kaam") {
             top.emit(*n);
             continue;
         }
-        if (isBuiltin(n->text) || program.functions.count(n->text))
-            throw at(n->line) + "ye naam pehle se hai: " + n->text;
+        if (builtinList().count(n->text) ||
+            (!interactive && program.functions.count(n->text)))
+            throw at(n->loc) + "ye naam pehle se hai: " + n->text;
         Compiler inner{globals};
         inner.inKaam = true;
         Function f;
         for (const auto& p : n->kids[0]->kids)
             f.params.push_back(slotOf(inner.locals, p->text));
-              inner.findOuter(*n->kids[1]);
+        inner.findOuter(*n->kids[1]);
         for (const auto& p : n->kids[0]->kids)
             if (inner.outer.count(p->text))
-                throw at(n->line) + "parameter bahar nahi ho sakta";
+                throw at(n->loc) + "parameter bahar nahi ho sakta: " + p->text;
         inner.findLocals(*n->kids[1]);
         inner.emit(*n->kids[1]);
-        inner.add(Op::PUSH, n->line);  // "wapas 0" at the end
-        inner.add(Op::RETURN, n->line);
+        inner.add(Op::PUSH, n->loc);  // "wapas khali" at the end
+        inner.add(Op::RETURN, n->loc);
         f.locals = inner.locals.size();
         f.code = inner.code;
         program.functions[n->text] = f;
@@ -303,5 +303,4 @@ Program compile(const Node& root) {
     program.globals = globals.size();
     link(program.main, program);
     for (auto& pair : program.functions) link(pair.second.code, program);
-    return program;
 }

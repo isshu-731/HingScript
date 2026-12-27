@@ -1,0 +1,10 @@
+rakho secret = random(1, 20)
+rakho tries = 0
+jabtak sach {
+    rakho g = poocho("1-20 mein guess karo: ")
+    agar kism(g) != "number" { dikhao "Number likho!\n" agla }
+    rakho tries = tries + 1
+    agar g == secret { roko }
+    agar g < secret { dikhao "Bada socho\n" } warna { dikhao "Chhota socho\n" }
+}
+dikhao "Sahi! Tries: ", tries, "\n"

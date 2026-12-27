@@ -1,3 +1,0 @@
-rakho i = 0
-jabtak i < 1000000 { rakho i = i + 1 }
-dikhao i, "\n"

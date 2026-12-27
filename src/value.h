@@ -11,21 +11,35 @@ struct Value;
 using List = vector<Value>;
 using Dict = map<string, Value>;
 
-enum class Kind { NUMBER, TEXT, LIST, DICT };
+enum class Kind { NONE, BOOL, NUMBER, TEXT, LIST, DICT };
 
 struct Value {
-    Kind kind = Kind::NUMBER;
-    double num = 0;
+    Kind kind = Kind::NONE;  // "khali" unless given something
+    double num = 0;          // numbers, and 1/0 for sach/jhooth
     string text;
-    shared_ptr<List> list;  // shared, so changes are seen everywhere
+    shared_ptr<List> list;   // shared, so changes are seen everywhere
     shared_ptr<Dict> dict;
 
     Value() {}
-    Value(double n) : num(n) {}
+    Value(double n) : kind(Kind::NUMBER), num(n) {}
     Value(const string& s) : kind(Kind::TEXT), text(s) {}
+    static Value boolean(bool b) {
+        Value v;
+        v.kind = Kind::BOOL;
+        v.num = b;
+        return v;
+    }
+    static Value makeList(const List& items = {}) {
+        Value v;
+        v.kind = Kind::LIST;
+        v.list = make_shared<List>(items);
+        return v;
+    }
 };
 
 string show(const Value& v, int depth = 0) {
+    if (v.kind == Kind::NONE) return "khali";
+    if (v.kind == Kind::BOOL) return v.num ? "sach" : "jhooth";
     if (v.kind == Kind::TEXT) return v.text;
     if (v.kind == Kind::NUMBER) {
         char buf[32];
@@ -46,16 +60,31 @@ string show(const Value& v, int depth = 0) {
 }
 
 bool truth(const Value& v) {
-    if (v.kind == Kind::NUMBER) return v.num != 0;
     if (v.kind == Kind::TEXT) return !v.text.empty();
     if (v.kind == Kind::LIST) return !v.list->empty();
-    return !v.dict->empty();
+    if (v.kind == Kind::DICT) return !v.dict->empty();
+    return v.num != 0;  // khali is 0, so it is false
 }
 
-bool same(const Value& a, const Value& b) {
-    if (a.kind != b.kind) return false;
-    if (a.kind == Kind::NUMBER) return a.num == b.num;
-    return show(a) == show(b);
+bool same(const Value& a, const Value& b, int depth = 0) {
+    if (a.kind != b.kind || depth > 20) return false;
+    if (a.kind == Kind::TEXT) return a.text == b.text;
+    if (a.kind == Kind::LIST) {
+        if (a.list->size() != b.list->size()) return false;
+        for (size_t i = 0; i < a.list->size(); i++)
+            if (!same((*a.list)[i], (*b.list)[i], depth + 1)) return false;
+        return true;
+    }
+    if (a.kind == Kind::DICT) {
+        if (a.dict->size() != b.dict->size()) return false;
+        for (const auto& pair : *a.dict) {
+            auto other = b.dict->find(pair.first);
+            if (other == b.dict->end() ||
+                !same(pair.second, other->second, depth + 1)) return false;
+        }
+        return true;
+    }
+    return a.num == b.num;
 }
 
 // turns "12.5" into a number; returns false for other text
