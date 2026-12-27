@@ -1,4 +1,4 @@
-# Hing
+# HingScript
 
 A Hinglish programming language, written from scratch in C++.
 Files end in `.hn`.
