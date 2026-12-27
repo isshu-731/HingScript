@@ -4,10 +4,15 @@
 #include <iostream>
 #include "compiler.h"
 
+struct Slot {
+    bool set = false;
+    Value value;
+};
+
 struct Frame {
     const Code* code;
     size_t ip;
-    map<string, Value> vars;
+    vector<Slot> vars;  // found by number, not by name
 };
 
 struct Handler {  // where to go if an error happens
@@ -23,7 +28,7 @@ struct VM {
 
     void fail(const string& msg) { throw at(line) + msg; }
     Value pop() {
-        Value v = stack.back();
+        Value v = move(stack.back());
         stack.pop_back();
         return v;
     }
@@ -37,28 +42,35 @@ struct VM {
         return (size_t)i.num;
     }
 
-    Value math(const string& op, const Value& a, const Value& b) {
-        if (op == "==") return Value(same(a, b) ? 1.0 : 0.0);
-        if (op == "!=") return Value(same(a, b) ? 0.0 : 1.0);
+    // takes two values off the stack and pushes the answer
+    void math(Op op) {
+        Value b = pop();
+        Value& a = stack.back();  // the answer replaces it
+        if (op == Op::EQ || op == Op::NE) {
+            a = Value(same(a, b) == (op == Op::EQ) ? 1.0 : 0.0);
+            return;
+        }
         if (a.kind == Kind::TEXT && b.kind == Kind::TEXT) {
-            if (op == "+") return Value(a.text + b.text);
-            if (op == "<") return Value(a.text < b.text ? 1.0 : 0.0);
-            if (op == ">") return Value(a.text > b.text ? 1.0 : 0.0);
+            if (op == Op::ADD) { a.text += b.text; return; }
+            if (op == Op::LT) { a = Value(a.text < b.text ? 1.0 : 0.0); return; }
+            if (op == Op::GT) { a = Value(a.text > b.text ? 1.0 : 0.0); return; }
         }
         if (a.kind != Kind::NUMBER || b.kind != Kind::NUMBER)
-            fail("'" + op + "' ke liye do number chahiye");
+            fail("is hisaab ke liye do number chahiye");
         double x = a.num, y = b.num;
-        if ((op == "/" || op == "%") && y == 0)
+        if ((op == Op::DIV || op == Op::MOD) && y == 0)
             fail("zero se divide nahi kar sakte");
-        if (op == "+") return Value(x + y);
-        if (op == "-") return Value(x - y);
-        if (op == "*") return Value(x * y);
-        if (op == "/") return Value(x / y);
-        if (op == "%") return Value(fmod(x, y));
-        if (op == "<") return Value(x < y ? 1.0 : 0.0);
-        if (op == ">") return Value(x > y ? 1.0 : 0.0);
-        if (op == "<=") return Value(x <= y ? 1.0 : 0.0);
-        return Value(x >= y ? 1.0 : 0.0);
+        switch (op) {
+            case Op::ADD: a.num = x + y; break;
+            case Op::SUB: a.num = x - y; break;
+            case Op::MUL: a.num = x * y; break;
+            case Op::DIV: a.num = x / y; break;
+            case Op::MOD: a.num = fmod(x, y); break;
+            case Op::LT: a.num = x < y; break;
+            case Op::GT: a.num = x > y; break;
+            case Op::LE: a.num = x <= y; break;
+            default: a.num = x >= y; break;
+        }
     }
 
     Value index(const Value& box, const Value& key) {
@@ -148,26 +160,30 @@ struct VM {
         return Value();
     }
 
+    void load(const Slot& slot, const Instr& in) {
+        if (!slot.set) fail("'" + in.name + "' nahi mila");
+        stack.push_back(slot.value);
+    }
+
     void call(const Instr& in) {
         List args(stack.end() - in.arg, stack.end());
         stack.resize(stack.size() - in.arg);
-        auto it = program.functions.find(in.name);
-        if (it == program.functions.end()) {
+        if (!in.fn) {  // not your kaam, so it must be built in
             stack.push_back(builtin(in.name, args));
             return;
         }
-        const Function& f = it->second;
+        const Function& f = *in.fn;
         if (f.params.size() != args.size())
             fail(in.name + " ko " + to_string(f.params.size()) + " value chahiye");
         if (frames.size() >= 1000) fail("bahut zyada recursion");
-        Frame fresh{&f.code, 0, {}};
+        Frame fresh{&f.code, 0, vector<Slot>(f.locals)};
         for (size_t i = 0; i < args.size(); i++)
-            fresh.vars[f.params[i]] = args[i];
-        frames.push_back(fresh);
+            fresh.vars[f.params[i]] = {true, args[i]};
+        frames.push_back(move(fresh));
     }
 
     void run() {
-        frames.push_back({&program.main, 0, {}});
+        frames.push_back({&program.main, 0, vector<Slot>(program.globals)});
         while (true) {
             try {
                 if (!step()) break;
@@ -191,22 +207,24 @@ struct VM {
         line = in.line;
         switch (in.op) {
             case Op::PUSH: stack.push_back(in.value); break;
-            case Op::LOAD: {
-                auto& globals = frames.front().vars;
-                if (frame.vars.count(in.name))
-                    stack.push_back(frame.vars[in.name]);
-                else if (globals.count(in.name))
-                    stack.push_back(globals[in.name]);
-                else fail("'" + in.name + "' nahi mila");
+            case Op::LOAD_GLOBAL: load(frames.front().vars[in.arg], in); break;
+            case Op::LOAD_LOCAL: {
+                Slot& local = frame.vars[in.arg];
+                load(local.set ? local : frames.front().vars[in.global], in);
                 break;
             }
-            case Op::STORE: frame.vars[in.name] = pop(); break;
+            case Op::STORE_GLOBAL:
+                frames.front().vars[in.arg] = {true, pop()};
+                break;
+            case Op::STORE_LOCAL:
+                frame.vars[in.arg] = {true, pop()};
+                break;
             case Op::POP: pop(); break;
-            case Op::MATH: {
-                Value b = pop(), a = pop();
-                stack.push_back(math(in.name, a, b));
+            case Op::ADD: case Op::SUB: case Op::MUL: case Op::DIV:
+            case Op::MOD: case Op::EQ: case Op::NE: case Op::LT:
+            case Op::GT: case Op::LE: case Op::GE:
+                math(in.op);
                 break;
-            }
             case Op::NEGATIVE: {
                 Value v = pop();
                 need(v, Kind::NUMBER, "number");

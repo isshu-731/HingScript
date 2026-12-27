@@ -31,7 +31,7 @@ Bytecode:
 ```
 PUSH 2
 PUSH 3
-MATH +
+ADD
 STORE x
 ```
 

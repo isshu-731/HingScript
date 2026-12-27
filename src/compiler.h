@@ -3,27 +3,42 @@
 #include "parser.h"
 #include "value.h"
 
-enum class Op { PUSH, LOAD, STORE, POP, MATH, NEGATIVE, NOT, PRINT,
+enum class Op { PUSH, LOAD_GLOBAL, STORE_GLOBAL, LOAD_LOCAL, STORE_LOCAL,
+                ADD, SUB, MUL, DIV, MOD, EQ, NE, LT, GT, LE, GE,
+                POP, NEGATIVE, NOT, PRINT,
                 JUMP, JUMP_IF_FALSE, LIST, DICT, INDEX, SET_INDEX,
                 CALL, RETURN, TRY, END_TRY, THROW };
+
+struct Function;
 
 struct Instr {
     Op op;
     int line;
-    string name;   // variable, function or operator
-    size_t arg;    // jump address or item count
+    string name;   // variable or function name
+    size_t arg;    // slot number, jump address or item count
     Value value;   // for PUSH
+    size_t global = 0;           // global slot, used by LOAD_LOCAL
+    const Function* fn = nullptr;  // for calling your own kaam
 };
 using Code = vector<Instr>;
 
 struct Function {
-    vector<string> params;
+    vector<size_t> params;  // slot of each parameter
+    size_t locals = 0;      // how many slots it needs
     Code code;
 };
+
+using Slots = map<string, size_t>;  // variable name -> number
+
+// gives a name its number, making a new one the first time
+size_t slotOf(Slots& slots, const string& name) {
+    return slots.emplace(name, slots.size()).first->second;
+}
 
 struct Program {
     Code main;
     map<string, Function> functions;
+    size_t globals = 0;
 };
 
 bool isBuiltin(const string& n) {
@@ -38,7 +53,18 @@ struct Loop {
     vector<size_t> breaks, continues;  // jumps to fill in later
 };
 
+Op mathOp(const string& k) {
+    static const map<string, Op> ops = {
+        {"+", Op::ADD}, {"-", Op::SUB}, {"*", Op::MUL}, {"/", Op::DIV},
+        {"%", Op::MOD}, {"==", Op::EQ}, {"!=", Op::NE}, {"<", Op::LT},
+        {">", Op::GT}, {"<=", Op::LE}, {">=", Op::GE}};
+    return ops.at(k);
+}
+
 struct Compiler {
+    Slots& globals;
+    Slots locals;
+    set<string> outer;  // names marked with "bahar"
     Code code;
     vector<Loop> loops;
     bool inKaam = false;
@@ -49,6 +75,31 @@ struct Compiler {
                Value v = Value()) {
         code.push_back({op, line, name, arg, v});
         return code.size() - 1;
+    }
+    void load(const string& name, int line) {
+        size_t g = slotOf(globals, name);
+        auto local = locals.find(name);
+        if (local == locals.end()) {
+            add(Op::LOAD_GLOBAL, line, name, g);
+        } else {
+            add(Op::LOAD_LOCAL, line, name, local->second);
+            code.back().global = g;  // used if the local is not set yet
+        }
+    }
+    void store(const string& name, int line) {
+        if (inKaam && !outer.count(name)) add(Op::STORE_LOCAL, line, name, slotOf(locals, name));
+        else add(Op::STORE_GLOBAL, line, name, slotOf(globals, name));
+    }
+    void findOuter(const Node& n) {
+        if (n.kind == "bahar") outer.insert(n.text);
+        for (const auto& k : n.kids) findOuter(*k);
+    }
+    // find every variable a kaam creates, before compiling it
+    void findLocals(const Node& n) {
+        if ((n.kind == "rakho" || n.kind == "har" || n.kind == "koshish")
+            && !outer.count(n.text))
+            slotOf(locals, n.text);
+        for (const auto& k : n.kids) findLocals(*k);
     }
     void here(size_t jump) { code[jump].arg = code.size(); }
     void kids(const Node& n) {
@@ -66,10 +117,10 @@ struct Compiler {
         } else if (k == "string") {
             add(Op::PUSH, line, "", 0, Value(n.text));
         } else if (k == "name") {
-            add(Op::LOAD, line, n.text);
+            load(n.text, line);
         } else if (k == "rakho") {
             kids(n);
-            add(Op::STORE, line, n.text);
+            store(n.text, line);
         } else if (k == "set") {
             kids(n);
             add(Op::SET_INDEX, line);
@@ -150,7 +201,7 @@ struct Compiler {
             add(Op::END_TRY, line);
             size_t end = add(Op::JUMP, line);
             here(handler);  // errors land here
-            add(Op::STORE, line, n.text);
+            store(n.text, line);
             emit(*n.kids[1]);
             here(end);
         } else if (k == "phenko") {
@@ -161,11 +212,14 @@ struct Compiler {
             if (n.kids.empty()) add(Op::PUSH, line);
             else kids(n);
             add(Op::RETURN, line);
+        } else if (k == "bahar") {
+            // no bytecode, it only changes where rakho stores
+            if (!inKaam) throw at(line) + "bahar sirf kaam ke andar";
         } else if (k == "kaam") {
             throw at(line) + "kaam yahan nahi ban sakta";
         } else {  // + - * / % == != < > <= >=
             kids(n);
-            add(Op::MATH, line, k);
+            add(mathOp(k), line);
         }
     }
 
@@ -182,35 +236,45 @@ struct Compiler {
         string seq = "#seq" + id, i = "#i" + id;
         emit(*n.kids[0]);
         add(Op::CALL, line, "#items", 1);
-        add(Op::STORE, line, seq);
+        store(seq, line);
         add(Op::PUSH, line, "", 0, Value(0.0));
-        add(Op::STORE, line, i);
+        store(i, line);
         size_t start = code.size();
-        add(Op::LOAD, line, i);
-        add(Op::LOAD, line, seq);
+        load(i, line);
+        load(seq, line);
         add(Op::CALL, line, "lambai", 1);
-        add(Op::MATH, line, "<");
+        add(Op::LT, line);
         size_t exit = add(Op::JUMP_IF_FALSE, line);
-        add(Op::LOAD, line, seq);
-        add(Op::LOAD, line, i);
+        load(seq, line);
+        load(i, line);
         add(Op::INDEX, line);
-        add(Op::STORE, line, n.text);
+        store(n.text, line);
         loops.push_back({tries, {}, {}});
         emit(*n.kids[1]);
         size_t step = code.size();
-        add(Op::LOAD, line, i);
+        load(i, line);
         add(Op::PUSH, line, "", 0, Value(1.0));
-        add(Op::MATH, line, "+");
-        add(Op::STORE, line, i);
+        add(Op::ADD, line);
+        store(i, line);
         add(Op::JUMP, line, "", start);
         here(exit);
         finishLoop(step);
     }
 };
 
+// connect every call to its kaam, so the VM need not search by name
+void link(Code& code, const Program& program) {
+    for (Instr& in : code) {
+        if (in.op != Op::CALL) continue;
+        auto it = program.functions.find(in.name);
+        if (it != program.functions.end()) in.fn = &it->second;
+    }
+}
+
 Program compile(const Node& root) {
     Program program;
-    Compiler top;
+    Slots globals;
+    Compiler top{globals};
     for (const auto& n : root.kids) {
         if (n->kind != "kaam") {
             top.emit(*n);
@@ -218,16 +282,26 @@ Program compile(const Node& root) {
         }
         if (isBuiltin(n->text) || program.functions.count(n->text))
             throw at(n->line) + "ye naam pehle se hai: " + n->text;
-        Compiler inner;
+        Compiler inner{globals};
         inner.inKaam = true;
+        Function f;
+        for (const auto& p : n->kids[0]->kids)
+            f.params.push_back(slotOf(inner.locals, p->text));
+              inner.findOuter(*n->kids[1]);
+        for (const auto& p : n->kids[0]->kids)
+            if (inner.outer.count(p->text))
+                throw at(n->line) + "parameter bahar nahi ho sakta";
+        inner.findLocals(*n->kids[1]);
         inner.emit(*n->kids[1]);
         inner.add(Op::PUSH, n->line);  // "wapas 0" at the end
         inner.add(Op::RETURN, n->line);
-        Function f;
-        for (const auto& p : n->kids[0]->kids) f.params.push_back(p->text);
+        f.locals = inner.locals.size();
         f.code = inner.code;
         program.functions[n->text] = f;
     }
     program.main = top.code;
+    program.globals = globals.size();
+    link(program.main, program);
+    for (auto& pair : program.functions) link(pair.second.code, program);
     return program;
 }

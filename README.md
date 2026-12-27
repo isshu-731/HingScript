@@ -1,13 +1,13 @@
-# Hing
+# HingScript
 
-A Hinglish programming language, written from scratch in C++.
-Files end in `.hn`.
+A Hinglish programming language with its own bytecode compiler
+and VM, written from scratch in C++.
 
 ## Build and run
 
 ```
-g++ src/hing.cpp -o hing
-./hing examples/hello.hn
+g++ -O2 src/hing.cpp -o hing
+./hing examples/test.hn
 ```
 
 ## Example
@@ -17,48 +17,30 @@ rakho naam = poocho("Naam? ")
 dikhao "Namaste ", naam, "\n"
 ```
 
+See [GUIDE.md](GUIDE.md) to learn the language and
+[HOW_IT_WORKS.md](HOW_IT_WORKS.md) for the internals.
+
 ## Features
 
-- Types: numbers (with decimals), text, lists, dictionaries
-- `rakho` variable, `dikhao` print (no automatic new line)
-- `sach` (1), `jhooth` (0)
-- `agar` / `warna agar` / `warna`
-- `jabtak` (while), `har x mein list` (for)
-- `roko` (break), `agla` (continue)
-- `kaam` (function), `wapas` (return)
-- `koshish` / `pakdo e` (try/catch), `phenko` (throw)
-- `lao "file.hn"` (import)
-- Operators: `+ - * / %`, `== != < > <= >=`, `aur`, `ya`, `nahi`
-- Escapes: `\n \t \" \\`
-- Comments: `#`
+- Numbers, text, lists, dictionaries
+- Conditions, loops, functions
+- Error handling, imports, file read and write
+- `bahar` to change global variables from a function
 
-## Built-ins
+## New in v1.1
 
-| Name | Use |
-|---|---|
-| `poocho(msg)` | take input |
-| `lambai(x)` | length |
-| `jodo(list, x)` | add to list |
-| `nikalo(list)` | remove last item |
-| `number(x)`, `text(x)` | convert |
-| `chabi(d)` | dictionary keys |
-| `hai(d, key)` | is the key there? |
-| `padho(file)` | read a file |
-| `likho(file, text)` | write a file |
+- Faster: numbered variable slots and separate operator instructions
+- Added `bahar`
 
 ## Current downsides
 
-- Slow: variables are looked up by name
-- No real Boolean type, no null, no OOP
-- A function cannot reassign a global variable
-- Lists and dictionaries compare by printed form, so `[1] == ["1"]` is true
-- Text works byte by byte, so Devanagari indexing and length are wrong
-- Dictionary keys become text and are sorted
-- Large whole numbers lose precision
-- Errors show a line number but not the file name
+- No OOP, null or real Boolean type
+- No interactive mode or standard library
+- Text works byte by byte, so Devanagari length is wrong
+- `[1] == ["1"]` is true
+- Errors don't show the file name
 - Self-containing lists leak memory
 - Call depth is limited to about 1000
-- No interactive mode and no standard library
 
 ## Credits
 

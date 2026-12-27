@@ -19,7 +19,7 @@ vector<Token> lex(const string& src) {
     static const set<string> keywords = {
         "rakho", "dikhao", "agar", "warna", "jabtak", "har", "mein",
         "roko", "agla", "kaam", "wapas", "aur", "ya", "nahi", "lao",
-        "sach", "jhooth", "koshish", "pakdo", "phenko"};;
+        "sach", "jhooth", "koshish", "pakdo", "phenko", "bahar"};
     vector<Token> out;
     size_t i = 0;
     int line = 1;

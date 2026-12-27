@@ -146,6 +146,10 @@ struct Parser {
             node->kids.push_back(expression());
             return node;
         }
+        if (match("bahar")) {  // bahar x
+            string var = name();
+            return make("bahar", var);
+              }
         if (match("roko")) return make("roko");
         if (match("agla")) return make("agla");
         if (match("wapas")) {
