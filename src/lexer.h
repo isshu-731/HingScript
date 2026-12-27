@@ -1,0 +1,92 @@
+#pragma once
+#include <cctype>
+#include <set>
+#include <string>
+#include <vector>
+using namespace std;
+
+enum class Type { KEYWORD, NAME, NUMBER, STRING, SYMBOL, END };
+
+struct Token {
+    Type type;
+    string text;
+    int line;
+};
+
+string at(int line) { return "Line " + to_string(line) + ": "; }
+
+vector<Token> lex(const string& src) {
+    static const set<string> keywords = {
+        "rakho", "dikhao", "agar", "warna", "jabtak", "har", "mein",
+        "roko", "agla", "kaam", "wapas", "aur", "ya", "nahi", "lao",
+        "sach", "jhooth", "koshish", "pakdo", "phenko"};;
+    vector<Token> out;
+    size_t i = 0;
+    int line = 1;
+    auto digit = [&](size_t p) {
+        return p < src.size() && isdigit((unsigned char)src[p]);
+    };
+    auto letter = [&](size_t p) {
+        return p < src.size() &&
+               (isalnum((unsigned char)src[p]) || src[p] == '_');
+    };
+
+    while (i < src.size()) {
+        char c = src[i];
+        if (c == '\n') { line++; i++; }
+        else if (isspace((unsigned char)c)) { i++; }
+        else if (c == '#') {
+            while (i < src.size() && src[i] != '\n') i++;
+        }
+        else if (digit(i)) {
+            size_t start = i;
+            while (digit(i)) i++;
+            if (i < src.size() && src[i] == '.' && digit(i + 1)) {
+                i++;
+                while (digit(i)) i++;
+            }
+            out.push_back({Type::NUMBER, src.substr(start, i - start), line});
+        }
+        else if (letter(i)) {
+            size_t start = i;
+            while (letter(i)) i++;
+            string word = src.substr(start, i - start);
+            Type t = keywords.count(word) ? Type::KEYWORD : Type::NAME;
+            out.push_back({t, word, line});
+        }
+        else if (c == '"') {
+            string text;
+            i++;
+            while (i < src.size() && src[i] != '"' && src[i] != '\n') {
+                if (src[i] == '\\' && i + 1 < src.size()) {
+                    char e = src[++i];
+                    if (e == 'n') text += '\n';
+                    else if (e == 't') text += '\t';
+                    else if (e == '"' || e == '\\') text += e;
+                    else throw at(line) + "galat \\ code";
+                } else {
+                    text += src[i];
+                }
+                i++;
+            }
+            if (i >= src.size() || src[i] != '"')
+                throw at(line) + "string band nahi hui";
+            out.push_back({Type::STRING, text, line});
+            i++;
+        }
+        else {
+            string two = src.substr(i, 2);
+            if (two == "==" || two == "!=" || two == ">=" || two == "<=") {
+                out.push_back({Type::SYMBOL, two, line});
+                i += 2;
+            } else if (string("+-*/%=<>(){}[],:").find(c) != string::npos) {
+                out.push_back({Type::SYMBOL, string(1, c), line});
+                i++;
+            } else {
+                throw at(line) + "anjaan character " + c;
+            }
+        }
+    }
+    out.push_back({Type::END, "", line});
+    return out;
+}
