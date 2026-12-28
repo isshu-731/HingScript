@@ -3,9 +3,16 @@
 #include <iostream>
 #include "compiler.h"
 
+struct Powers {
+    int flags = 0;
+    double low = 0, high = 0;  // for had
+    vector<Value> history;     // for yaad
+};
+
 struct Slot {
     bool set = false;
     Value value;
+    shared_ptr<Powers> powers;  // most variables have none
 };
 
 struct Frame {
@@ -44,15 +51,20 @@ struct VM {
         Value b = pop();
         Value& a = stack.back();  // the answer replaces it
         if (op == Op::EQ || op == Op::NE) {
-            a = Value::boolean(same(a, b) == (op == Op::EQ));
+            try {
+                a = Value::boolean(same(a, b) == (op == Op::EQ));
+            } catch (const string& error) {
+                fail(error);
+            }
             return;
         }
         if (a.kind == Kind::TEXT && b.kind == Kind::TEXT) {
-            if (op == Op::ADD) { a.text += b.text; return; }
-            if (op == Op::LT) { a = Value::boolean(a.text < b.text); return; }
-            if (op == Op::GT) { a = Value::boolean(a.text > b.text); return; }
-            if (op == Op::LE) { a = Value::boolean(a.text <= b.text); return; }
-            if (op == Op::GE) { a = Value::boolean(a.text >= b.text); return; }
+            const string &s = *a.text, &t = *b.text;
+            if (op == Op::ADD) { a = Value(s + t); return; }
+            if (op == Op::LT) { a = Value::boolean(s < t); return; }
+            if (op == Op::GT) { a = Value::boolean(s > t); return; }
+            if (op == Op::LE) { a = Value::boolean(s <= t); return; }
+            if (op == Op::GE) { a = Value::boolean(s >= t); return; }
         }
         if (a.kind != Kind::NUMBER || b.kind != Kind::NUMBER)
             fail("is hisaab ke liye do number chahiye");
@@ -72,19 +84,126 @@ struct VM {
         }
     }
 
+    Key lookup(const Value& v) {
+        try {
+            return toKey(v);
+        } catch (const string& error) {
+            fail(error);
+        }
+        return {};
+    }
+
     Value index(const Value& box, const Value& key) {
         if (box.kind == Kind::LIST)
             return (*box.list)[position(key, box.list->size())];
         if (box.kind == Kind::TEXT)
-            return Value(string(1, box.text[position(key, box.text.size())]));
+            return Value(string(1, (*box.text)[position(key, box.text->size())]));
         if (box.kind != Kind::DICT) fail("list, text ya dictionary chahiye");
-        auto it = box.dict->find(show(key));
+        auto it = box.dict->find(lookup(key));
         if (it == box.dict->end()) fail("chabi nahi mili: " + show(key));
         return it->second;
     }
 
+    // nazar: tell about every change
+    void announce(const Slot& slot, const Value& v, const string& name) {
+        if (!slot.powers || !(slot.powers->flags & NAZAR)) return;
+        if (midLine) cout << "\n";
+        cout << "[nazar] " << name << ": " << show(slot.value) << " -> "
+             << show(v) << "\n";
+        midLine = false;
+    }
+
+    Value limit(const Powers& p, const Value& v, const string& name) {
+        if (!(p.flags & HAD)) return v;
+        if (v.kind != Kind::NUMBER) fail("'" + name + "' mein sirf number");
+        return Value(fmin(fmax(v.num, p.low), p.high));
+    }
+
+    // every change of a variable comes through here
+    void write(Slot& slot, Value v, const string& name) {
+        if (slot.powers) {
+            Powers& p = *slot.powers;
+            if (p.flags & PAKKA)
+                fail("'" + name + "' pakka hai, badal nahi sakta");
+            v = limit(p, v, name);
+            if (p.flags & YAAD) {
+                p.history.push_back(slot.value);
+                if (p.history.size() > 100) p.history.erase(p.history.begin());
+            }
+            announce(slot, v, name);
+        }
+        slot.value = move(v);
+        slot.set = true;
+    }
+
+    void declare(Slot& slot, const Instr& in) {
+        if (slot.powers && (slot.powers->flags & PAKKA))
+            fail("'" + in.name + "' pakka hai, badal nahi sakta");
+        Value v = pop();
+        auto p = make_shared<Powers>();
+        p->flags = in.flags;
+        if (in.flags & HAD) {
+            Value high = pop(), low = pop();
+            if (high.kind != Kind::NUMBER || low.kind != Kind::NUMBER ||
+                !(low.num <= high.num))
+                fail("had(chhota, bada) mein do sahi number do");
+            p->low = low.num;
+            p->high = high.num;
+        }
+        slot.value = limit(*p, v, in.name);
+        slot.powers = p;
+        slot.set = true;
+    }
+
+    Powers& remembers(Slot& slot, const Instr& in) {
+        if (!slot.set) missing(in.name);
+        if (!slot.powers || !(slot.powers->flags & YAAD))
+            fail("'" + in.name + "' yaad wala nahi hai, 'yaad rakho' likho");
+        return *slot.powers;
+    }
+
+    // how many letters must change to turn a into b
+    static size_t distance(const string& a, const string& b) {
+        vector<size_t> row(b.size() + 1);
+        for (size_t j = 0; j <= b.size(); j++) row[j] = j;
+        for (size_t i = 1; i <= a.size(); i++) {
+            size_t corner = row[0];
+            row[0] = i;
+            for (size_t j = 1; j <= b.size(); j++) {
+                size_t above = row[j];
+                row[j] = min({above + 1, row[j - 1] + 1,
+                              corner + (a[i - 1] != b[j - 1])});
+                corner = above;
+            }
+        }
+        return row[b.size()];
+    }
+
+    // the closest known name, to suggest for a typing mistake
+    string closest(const string& wrong, const vector<string>& names) {
+        string best;
+        size_t score = wrong.size() > 3 ? 3 : 2;
+        for (const string& n : names) {
+            if (n.empty() || n[0] == '#' || n == wrong) continue;
+            size_t d = distance(wrong, n);
+            if (d < score) { score = d; best = n; }
+        }
+        return best.empty() ? "" : ". Kya aap '" + best + "' likhna chahte the?";
+    }
+
+    void missing(const string& name) {
+        vector<string> known;
+        for (size_t i = 0; i < program.names.size(); i++)
+            if (frames.front().vars[i].set) known.push_back(program.names[i]);
+        for (const auto& pair : program.functions)
+            if (&pair.second.code == frames.back().code)
+                known.insert(known.end(), pair.second.names.begin(),
+                             pair.second.names.end());
+        fail("'" + name + "' nahi mila" + closest(name, known));
+    }
+
     void load(const Slot& slot, const Instr& in) {
-        if (!slot.set) fail("'" + in.name + "' nahi mila");
+        if (!slot.set) missing(in.name);
         stack.push_back(slot.value);
     }
 
@@ -92,6 +211,22 @@ struct VM {
         List args(stack.end() - in.arg, stack.end());
         stack.resize(stack.size() - in.arg);
         if (!in.fn) {  // not your kaam, so it must be built in
+            if (!builtinList().count(in.name)) {
+                vector<string> known;
+                for (const auto& pair : program.functions)
+                    known.push_back(pair.first);
+                for (const auto& pair : builtinList())
+                    known.push_back(pair.first);
+                static const map<string, string> renamed = {
+                    {"number", "ank"}, {"text", "shabd"},
+                    {"random", "koi_bhi"}, {"min", "sabse_chhota"},
+                    {"max", "sabse_bada"}};
+                if (renamed.count(in.name))
+                    fail("'" + in.name + "' ab '" + renamed.at(in.name) +
+                         "' hai");
+                fail("'" + in.name + "' naam ka kaam nahi hai" +
+                     closest(in.name, known));
+            }
             try {
                 stack.push_back(callBuiltin(in.name, args));
             } catch (const string& error) {
@@ -149,11 +284,37 @@ struct VM {
                 break;
             }
             case Op::STORE_GLOBAL:
-                frames.front().vars[in.arg] = {true, pop()};
+                write(frames.front().vars[in.arg], pop(), in.name);
                 break;
             case Op::STORE_LOCAL:
-                frame.vars[in.arg] = {true, pop()};
+                write(frame.vars[in.arg], pop(), in.name);
                 break;
+            case Op::DECLARE:
+                declare(in.local ? frame.vars[in.arg]
+                                 : frames.front().vars[in.arg], in);
+                break;
+            case Op::COUNT:
+                if (stack.back().kind != Kind::NUMBER)
+                    fail("'baar' se pehle number chahiye");
+                break;
+            case Op::PREVIOUS: {
+                Slot* slot = &frames.front().vars[in.global];
+                if (in.local && frame.vars[in.arg].set) slot = &frame.vars[in.arg];
+                Powers& p = remembers(*slot, in);
+                stack.push_back(p.history.empty() ? Value() : p.history.back());
+                break;
+            }
+            case Op::UNDO: {
+                Slot& slot = in.local ? frame.vars[in.arg]
+                                      : frames.front().vars[in.arg];
+                Powers& p = remembers(slot, in);
+                if (p.history.empty())
+                    fail("'" + in.name + "' ki koi purani value nahi hai");
+                announce(slot, p.history.back(), in.name);
+                slot.value = p.history.back();
+                p.history.pop_back();
+                break;
+            }
             case Op::POP: pop(); break;
             case Op::ADD: case Op::SUB: case Op::MUL: case Op::DIV:
             case Op::MOD: case Op::EQ: case Op::NE: case Op::LT:
@@ -189,10 +350,10 @@ struct VM {
             case Op::DICT: {
                 Value v;
                 v.kind = Kind::DICT;
-                v.dict = make_shared<Dict>();
+                v.dict = share(new Dict);
                 size_t first = stack.size() - in.arg * 2;
                 for (size_t i = first; i < stack.size(); i += 2)
-                    (*v.dict)[show(stack[i])] = stack[i + 1];
+                    (*v.dict)[lookup(stack[i])] = stack[i + 1];
                 stack.resize(first);
                 stack.push_back(v);
                 break;
@@ -208,7 +369,7 @@ struct VM {
                     (*box.list)[position(key, box.list->size())] = v;
                 } else {
                     if (box.kind != Kind::DICT) fail("list ya dictionary chahiye");
-                    (*box.dict)[show(key)] = v;
+                    (*box.dict)[lookup(key)] = v;
                 }
                 break;
             }

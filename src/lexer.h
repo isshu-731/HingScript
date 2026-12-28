@@ -34,7 +34,9 @@ vector<Token> lex(const string& src, int file) {
         "rakho", "dikhao", "agar", "warna", "jabtak", "har", "mein",
         "roko", "agla", "kaam", "wapas", "aur", "ya", "nahi", "lao",
         "sach", "jhooth",
-        "koshish", "pakdo", "phenko", "bahar", "khali"};
+        "koshish", "pakdo", "phenko", "bahar", "khali",
+        "toh", "karo", "do", "wapas_lo", "khatam", "baar",
+        "yaad", "pakka", "nazar", "had"};
     vector<Token> out;
     size_t i = 0;
     int line = 1;

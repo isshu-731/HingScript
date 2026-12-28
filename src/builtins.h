@@ -23,13 +23,13 @@ string readFile(const string& path) {
 const map<string, pair<size_t, size_t>>& builtinList() {
     static const map<string, pair<size_t, size_t>> list = {
         {"poocho", {0, 1}}, {"lambai", {1, 1}}, {"jodo", {2, 2}},
-        {"nikalo", {1, 1}}, {"number", {1, 1}}, {"text", {1, 1}},
+        {"nikalo", {1, 1}}, {"ank", {1, 1}}, {"shabd", {1, 1}},
         {"chabi", {1, 1}},  {"hai", {2, 2}},    {"padho", {1, 1}},
         {"likho", {2, 2}},  {"kism", {1, 1}},   {"ruko", {1, 1}},
-        {"samay", {0, 0}},  {"tareekh", {0, 0}}, {"random", {2, 2}},
+        {"samay", {0, 0}},  {"tareekh", {0, 0}}, {"koi_bhi", {2, 2}},
         {"jad", {1, 1}},    {"ghaat", {2, 2}},  {"gol", {1, 1}},
         {"neeche", {1, 1}}, {"upar", {1, 1}},   {"abs", {1, 1}},
-        {"min", {2, 2}},    {"max", {2, 2}},    {"todo", {2, 2}},
+        {"sabse_chhota", {2, 2}},    {"sabse_bada", {2, 2}},    {"todo", {2, 2}},
         {"milao", {2, 2}},  {"bade", {1, 1}},   {"chhote", {1, 1}},
         {"saaf", {1, 1}},   {"dhundo", {2, 2}}, {"badlo", {3, 3}},
         {"hissa", {3, 3}},  {"kram", {1, 1}},   {"#items", {1, 1}}};
@@ -40,13 +40,25 @@ void need(const Value& v, Kind kind, const string& what) {
     if (v.kind != kind) throw what + " chahiye";
 }
 double num(const Value& v) { need(v, Kind::NUMBER, "number"); return v.num; }
-const string& str(const Value& v) { need(v, Kind::TEXT, "text"); return v.text; }
+const string& str(const Value& v) { need(v, Kind::TEXT, "text"); return *v.text; }
 List& items(const Value& v) { need(v, Kind::LIST, "list"); return *v.list; }
+
+Key toKey(const Value& v) {
+    if (v.kind == Kind::TEXT) return {(int)v.kind, 0, *v.text};
+    if ((v.kind == Kind::NUMBER || v.kind == Kind::BOOL) && v.num == v.num)
+        return {(int)v.kind, v.num, ""};
+    throw string("chabi number, text ya boolean honi chahiye");
+}
 
 Value keys(const Value& d) {
     need(d, Kind::DICT, "dictionary");
     Value out = Value::makeList();
-    for (const auto& pair : *d.dict) out.list->push_back(Value(pair.first));
+    for (const auto& pair : *d.dict) {
+        const Key& k = pair.first;
+        Value v = k.kind == (int)Kind::TEXT ? Value(k.text) : Value(k.num);
+        v.kind = (Kind)k.kind;
+        out.list->push_back(v);
+    }
     return out;
 }
 
@@ -61,8 +73,7 @@ Value callBuiltin(const string& fn, const List& a) {
         cout << flush;
         string s;
         if (!getline(cin, s)) return Value();
-        double n;
-        return toNumber(s, n) ? Value(n) : Value(s);
+        return Value(s);
     }
     if (fn == "#items") {
         if (a[0].kind == Kind::DICT) return keys(a[0]);
@@ -83,14 +94,14 @@ Value callBuiltin(const string& fn, const List& a) {
         l.pop_back();
         return last;
     }
-    if (fn == "number") {
+    if (fn == "ank") {
         if (a[0].kind == Kind::NUMBER || a[0].kind == Kind::BOOL)
             return Value(a[0].num);
         double n;
-        if (!toNumber(str(a[0]), n)) throw "number nahi hai: " + a[0].text;
+        if (!toNumber(str(a[0]), n)) throw "number nahi hai: " + str(a[0]);
         return Value(n);
     }
-    if (fn == "text") return Value(show(a[0]));
+    if (fn == "shabd") return Value(show(a[0]));
     if (fn == "kism") {
         static const char* names[] = {"khali", "boolean", "number",
                                       "text", "list", "dictionary"};
@@ -99,7 +110,7 @@ Value callBuiltin(const string& fn, const List& a) {
     if (fn == "chabi") return keys(a[0]);
     if (fn == "hai") {
         need(a[0], Kind::DICT, "dictionary");
-        return Value::boolean(a[0].dict->count(show(a[1])) > 0);
+        return Value::boolean(a[0].dict->count(toKey(a[1])) > 0);
     }
     if (fn == "padho") return Value(readFile(str(a[0])));
     if (fn == "likho") {
@@ -125,11 +136,11 @@ Value callBuiltin(const string& fn, const List& a) {
         strftime(buf, sizeof buf, "%Y-%m-%d %H:%M:%S", localtime(&now));
         return Value(string(buf));
     }
-    if (fn == "random") {
+    if (fn == "koi_bhi") {
         static mt19937 engine(random_device{}());
         double low = ceil(num(a[0])), high = floor(num(a[1]));
         if (!(low <= high && fabs(low) <= 1e15 && fabs(high) <= 1e15))
-            throw string("random: galat range");
+            throw string("koi_bhi: galat range");
         uniform_int_distribution<long long> pick((long long)low,
                                                  (long long)high);
         return Value((double)pick(engine));
@@ -145,8 +156,8 @@ Value callBuiltin(const string& fn, const List& a) {
     if (fn == "neeche") return Value(floor(num(a[0])));
     if (fn == "upar") return Value(ceil(num(a[0])));
     if (fn == "abs") return Value(fabs(num(a[0])));
-    if (fn == "min") return Value(fmin(num(a[0]), num(a[1])));
-    if (fn == "max") return Value(fmax(num(a[0]), num(a[1])));
+    if (fn == "sabse_chhota") return Value(fmin(num(a[0]), num(a[1])));
+    if (fn == "sabse_bada") return Value(fmax(num(a[0]), num(a[1])));
 
     // lists
     if (fn == "kram") {  // sorted copy
@@ -156,7 +167,7 @@ Value callBuiltin(const string& fn, const List& a) {
                 (v.kind != Kind::NUMBER && v.kind != Kind::TEXT))
                 throw string("kram: sirf number ya sirf text");
         sort(copy.begin(), copy.end(), [](const Value& x, const Value& y) {
-            return x.kind == Kind::TEXT ? x.text < y.text : x.num < y.num;
+            return x.kind == Kind::TEXT ? *x.text < *y.text : x.num < y.num;
         });
         return Value::makeList(copy);
     }

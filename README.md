@@ -1,50 +1,89 @@
 # HingScript
 
-A Hinglish programming language with its own bytecode compiler
-and VM, written from scratch in C++.
+A programming language in Hinglish, written from scratch in C++. Code reads like a Hindi sentence: the value comes first and the action comes last.
 
-## Build and run
-
-```
-g++ -O2 src/hing.cpp -o hing
-./hing examples/guessing_game.hn     # run a file
-./hing                      # interactive mode
+```hn
+naam mein "Duniya" rakho
+"Namaste ", naam, "\n" dikhao
 ```
 
-## Example
-
-```
-rakho naam = poocho("Naam? ")
-dikhao "Namaste ", naam, "\n"
-```
-
-- [GUIDE.md](GUIDE.md): learn the language
-- [HOW_IT_WORKS.md](HOW_IT_WORKS.md): the internals
+Files end in `.hn`.
 
 ## Features
 
-- Numbers, text, booleans, lists, dictionaries, `khali`
-- Conditions, loops, functions
-- Error handling, imports, files
-- Time, random, maths and text built-ins
+- Hinglish grammar with `khatam` to close blocks
+- `yaad`: variables that remember old values, with undo
+- `pakka`: constants
+- `nazar`: watch a variable change
+- `had`: keep a number inside limits
+- Friendly errors with spelling suggestions
+- Functions, loops, lists, dictionaries, error handling, imports, files
+- Own lexer, parser, bytecode compiler and stack VM
 
-## New in v1.2
+## Build
 
-- Real `sach` / `jhooth` and `khali`
-- Many new built-ins
-- Interactive mode
-- Errors show the file name
-- Fixed: `[1] == ["1"]` is now `jhooth`
+You need `g++` with C++17.
 
-## Current downsides
+```sh
+g++ -O2 src/hing.cpp -o hing
+```
 
-- No OOP
-- Grammar still follows Python's word order
-- Some built-in names are English
-- Text works byte by byte, so Devanagari length is wrong
-- Self-containing lists leak memory
-- Call depth is limited to about 1000
+## Run
 
-## Credits
+```sh
+./hing examples/test_v2.hn   # run a file
+./hing                       # type code live, 'band' to exit
+```
 
-Built with assistance from Claude by Anthropic.
+## A taste
+
+```hn
+score mein 10 yaad rakho
+score mein 25 rakho
+"Pehle: ", pehle_ka(score), "\n" dikhao
+score wapas_lo
+"Ab: ", score, "\n" dikhao
+```
+
+Output:
+
+```text
+Pehle: 10
+Ab: 10
+```
+
+## Upgrading from 1.x
+
+Version 2.0 is **not** backward compatible. Old programs need rewriting.
+
+| 1.x | 2.0 |
+|---|---|
+| `rakho x = 5` | `x mein 5 rakho` |
+| `dikhao x` | `x dikhao` |
+| `{ ... }` blocks | `... khatam` |
+| `number()` | `ank()` |
+| `text()` | `shabd()` |
+| `random()` | `koi_bhi()` |
+| `min()` | `sabse_chhota()` |
+| `max()` | `sabse_bada()` |
+
+## Current limits
+
+- No classes or objects (on purpose)
+- No packages or package manager
+- A `pakka` list cannot be reassigned, but its items can still change
+- `yaad` and `nazar` see reassignment, not changes inside a list or dictionary
+- `yaad` keeps the last 100 values
+- `lambai`, `hissa`, `bade` and `chhote` work on bytes, so they suit English letters, not Devanagari or emoji
+- Up to about 1000 nested function calls
+
+## Docs
+
+- [GUIDE.md](GUIDE.md): how to write HingScript
+- [HOW_IT_WORKS.md](HOW_IT_WORKS.md): how the interpreter works
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+Built with assistance from Anthropic's Claude.

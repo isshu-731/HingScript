@@ -12,19 +12,29 @@ struct Session {
              bool interactive) {
         Parser parser{lex(source, file), folder, loaded};
         Node root{"program", "", {file, 1}, {}};
-        parser.program(root);                             // tokens -> tree
-        compile(root, program, globals, interactive);     // tree -> bytecode
-        vm.run();                                         // bytecode -> result
+        parser.program(root);
+        compile(root, program, globals, interactive);
+        vm.run();
     }
 };
 
-// how many { ( [ are still open
-int openBrackets(const string& source, int file) {
+// how many blocks and brackets are still open
+int openBlocks(const string& source, int file) {
+    static const set<string> opens = {"agar", "jabtak", "kaam", "koshish",
+                                      "har", "baar", "{", "(", "["};
+    static const set<string> closes = {"khatam", "}", ")", "]"};
     int open = 0;
+    string before;
     for (const Token& t : lex(source, file)) {
-        if (t.type != Type::SYMBOL) continue;
-        if (t.text == "{" || t.text == "(" || t.text == "[") open++;
-        if (t.text == "}" || t.text == ")" || t.text == "]") open--;
+        if (t.type != Type::KEYWORD && t.type != Type::SYMBOL) {
+            before = "";
+            continue;
+        }
+        // "warna agar" shares one khatam
+        if (opens.count(t.text) && !(t.text == "agar" && before == "warna"))
+            open++;
+        if (closes.count(t.text)) open--;
+        before = t.text;
     }
     return open;
 }
@@ -32,7 +42,7 @@ int openBrackets(const string& source, int file) {
 void report(const string& error) { cout << "\n" << error << "\n"; }
 
 void interactive() {
-    cout << "HingScript 1.2 (band likho to exit)\n";
+    cout << "HingScript 2.0 (band likho to exit)\n";
     Session session;
     int file = addFile("<yahan>");
     string source, line;
@@ -42,7 +52,7 @@ void interactive() {
         if (source.empty() && line == "band") break;
         source += line + "\n";
         try {
-            if (openBrackets(source, file) > 0) continue;  // not finished
+            if (openBlocks(source, file) > 0) continue;
             session.vm.midLine = false;
             session.run(source, file, "", true);
             if (session.vm.midLine) cout << "\n";

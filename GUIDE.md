@@ -1,111 +1,265 @@
-# HingScript Guide (v1.2)
+# HingScript 2.0 Guide
 
-Files end in `.hn`. Comments start with `#`.
+## The one rule
 
-## Print and input
+The action goes at the end.
 
+```hn
+x mein 5 rakho          # put 5 in x
+x, "\n" dikhao          # show x
 ```
-dikhao "Umar: ", 20, "\n"     # no automatic new line
-rakho n = poocho("Number? ")
+
+`#` starts a comment. Put one statement on each line.
+
+## Values
+
+| Kind | Example |
+|---|---|
+| number | `10`, `3.5` |
+| text | `"namaste"` |
+| boolean | `sach`, `jhooth` |
+| nothing | `khali` |
+| list | `[1, 2, 3]` |
+| dictionary | `{"naam": "Ravi", "umar": 16}` |
+
+## Printing and input
+
+`dikhao` adds no new line by itself. Write `"\n"` for one, `"\t"` for a tab. Separate many values with commas.
+
+```hn
+naam mein poocho("Tumhara naam? ") rakho
+"Hello ", naam, "\n" dikhao
 ```
 
-## Variables and types
+`poocho` always gives text. Use `ank()` to make it a number.
 
-```
-rakho x = 5
-rakho naam = "Ravi"
-rakho ok = sach               # or jhooth
-rakho kuch = khali            # empty
-dikhao kism(x), "\n"          # number
+```hn
+umar mein ank(poocho("Umar? ")) rakho
+"Agle saal: ", umar + 1, "\n" dikhao
 ```
 
 ## Operators
 
-`+ - * / %`  `== != < > <= >=`  `aur` `ya` `nahi`
+- Maths: `+ - * / %`
+- Compare: `== != < > <= >=`
+- Logic: `aur`, `ya`, `nahi`
 
-`+` also joins text. Convert with `text(5)` or `number("5")`.
+`+` also joins two texts. To join text and a number, use `shabd()`.
+
+```hn
+"Score: " + shabd(10) + "\n" dikhao
+```
 
 ## Conditions
 
+```hn
+n mein 7 rakho
+agar n > 10 toh
+    "bada\n" dikhao
+warna agar n > 5 toh
+    "theek\n" dikhao
+warna
+    "chhota\n" dikhao
+khatam
 ```
-agar x > 10 {
-    dikhao "bada\n"
-} warna agar x > 3 {
-    dikhao "theek\n"
-} warna {
-    dikhao "chhota\n"
-}
-```
+
+The whole chain needs only one `khatam`.
 
 ## Loops
 
-```
-rakho i = 0
-jabtak i < 5 {
-    rakho i = i + 1
-    agar i == 2 { agla }      # skip
-    agar i == 4 { roko }      # stop
-}
+```hn
+3 baar karo
+    "hi " dikhao
+khatam
 
-har item mein [1, 2, 3] { dikhao item, "\n" }
+i mein 0 rakho
+jabtak i < 10 karo
+    i mein i + 1 rakho
+    agar i == 2 toh agla khatam    # skip
+    agar i > 4 toh roko khatam     # stop
+    i, " " dikhao
+khatam
+
+["aam", "kela"] mein har fal
+    fal, " " dikhao
+khatam
+```
+
+`har` also works on text (each character) and dictionaries (each key).
+
+## Functions
+
+```hn
+kaam jod(a, b)
+    a + b wapas do
+khatam
+
+jod(2, 3), "\n" dikhao
+```
+
+`wapas do` alone returns `khali`.
+
+Variables made inside a `kaam` stay inside it. It can read outside variables. To change one, say `bahar` first.
+
+```hn
+ginti mein 0 rakho
+
+kaam badhao()
+    bahar ginti
+    ginti mein ginti + 1 rakho
+khatam
+
+badhao()
+ginti, "\n" dikhao
 ```
 
 ## Lists and dictionaries
 
+Counting starts at 0.
+
+```hn
+l mein [10, 20] rakho
+jodo(l, 30)              # add at the end
+l[0] mein 99 rakho
+l, " ", lambai(l), "\n" dikhao
+nikalo(l), "\n" dikhao   # remove the last one
+
+d mein {"naam": "Ravi"} rakho
+d["umar"] mein 16 rakho
+d mein har k
+    k, ": ", d[k], "\n" dikhao
+khatam
+hai(d, "naam"), "\n" dikhao
 ```
-rakho l = [3, 1, 2]
-jodo(l, 4)                    # add
-rakho l[0] = 10
-dikhao kram(l), lambai(l), nikalo(l), "\n"
 
-rakho d = {"naam": "Ravi"}
-rakho d["umar"] = 20
-har k mein d { dikhao k, ": ", d[k], "\n" }
-dikhao hai(d, "umar"), chabi(d), "\n"
+## Special variables
+
+Add these words before `rakho`. You can combine them.
+
+### yaad: remembers
+
+```hn
+score mein 10 yaad rakho
+score mein 25 rakho
+pehle_ka(score), "\n" dikhao    # 10
+score wapas_lo                  # undo
+score, "\n" dikhao              # 10
 ```
 
-## Functions
+`pehle_ka` gives `khali` if there is no old value yet. Writing `yaad rakho` again starts a fresh memory, so declare it once, outside loops.
 
+### pakka: never changes
+
+```hn
+pi mein 3.14 pakka rakho
+koshish
+    pi mein 3 rakho
+pakdo e
+    e, "\n" dikhao
+khatam
 ```
-rakho total = 0
 
-kaam jod(a) {
-    bahar total               # change the global
-    rakho total = total + a
-    wapas total
-}
-dikhao jod(5), "\n"
+### nazar: tells every change
+
+```hn
+coins mein 0 nazar rakho
+coins mein 10 rakho      # prints [nazar] coins: 0 -> 10
+```
+
+### had: limits
+
+```hn
+health mein 100 had(0, 100) rakho
+health mein health + 50 rakho
+health, "\n" dikhao      # 100
+health mein -5 rakho
+health, "\n" dikhao      # 0
+```
+
+### Together
+
+```hn
+hp mein 100 yaad nazar had(0, 100) rakho
+hp mein hp - 30 rakho
+hp wapas_lo
 ```
 
 ## Errors
 
-```
-koshish {
-    phenko "kuch gadbad"
-} pakdo e {
-    dikhao e, "\n"
-}
-```
-
-## Files and imports
-
-```
-likho("a.txt", "hello")
-dikhao padho("a.txt"), "\n"
-lao "lib.hn"                  # looks beside the current script
+```hn
+koshish
+    "kuch galat hua" phenko
+pakdo e
+    "Pakda: ", e, "\n" dikhao
+khatam
 ```
 
-## Built-ins
+A spelling mistake gets a suggestion:
 
-| Use | Names |
+```text
+'scor' nahi mila. Kya aap 'score' likhna chahte the?
+```
+
+## Using other files
+
+`lao` runs another file and makes its functions usable. The path starts from the current file's folder.
+
+```text
+lao "helper.hn"
+```
+
+## Built-in functions
+
+| Kaam | What it does |
 |---|---|
-| Time | `ruko(sec)` `samay()` `tareekh()` |
-| Random | `random(low, high)` |
-| Maths | `jad(x)` `ghaat(x, y)` `gol(x)` `neeche(x)` `upar(x)` `abs(x)` `min(a, b)` `max(a, b)` |
-| Split, join | `todo(text, sep)` `milao(list, sep)` |
-| Text | `bade(t)` `chhote(t)` `saaf(t)` `dhundo(t, part)` `badlo(t, old, new)` `hissa(t, start, len)` |
+| `poocho(sawaal)` | read a line |
+| `ank(x)` | make a number |
+| `shabd(x)` | make text |
+| `kism(x)` | name of the kind |
+| `lambai(x)` | length |
+| `jodo(list, x)` | add to the end |
+| `nikalo(list)` | remove and give the last item |
+| `kram(list)` | sorted copy |
+| `milao(list, sep)` | list to text |
+| `todo(text, sep)` | text to list |
+| `chabi(dict)` | all keys |
+| `hai(dict, key)` | is the key there? |
+| `bade(t)`, `chhote(t)` | capital or small letters |
+| `saaf(t)` | trim spaces |
+| `dhundo(t, part)` | position, or -1 |
+| `badlo(t, old, new)` | replace |
+| `hissa(t, start, length)` | part of a text |
+| `jad(n)`, `ghaat(a, b)` | square root, power |
+| `gol(n)`, `neeche(n)`, `upar(n)` | round, floor, ceil |
+| `abs(n)` | remove the minus sign |
+| `sabse_chhota(a, b)`, `sabse_bada(a, b)` | smaller, bigger |
+| `koi_bhi(a, b)` | random whole number from a to b |
+| `padho(file)`, `likho(file, x)` | read, write a file |
+| `samay()`, `tareekh()` | seconds since 1970, date and time |
+| `ruko(seconds)` | wait |
 
-## Interactive mode
+## Special words
 
-Run `./hing`, type code, and `band` to exit.
-Keep `} warna {` on one line there.
+`rakho dikhao mein agar toh warna khatam jabtak karo baar har roko agla kaam wapas do wapas_lo bahar aur ya nahi sach jhooth khali koshish pakdo phenko lao yaad pakka nazar had`
+
+These cannot be variable names.
+
+## Example: guessing game
+
+```hn
+jawab mein koi_bhi(1, 100) pakka rakho
+koshishein mein 0 rakho
+
+jabtak sach karo
+    andaza mein ank(poocho("1 se 100: ")) rakho
+    koshishein mein koshishein + 1 rakho
+    agar andaza == jawab toh
+        "Sahi! Koshishein: ", koshishein, "\n" dikhao
+        roko
+    warna agar andaza < jawab toh
+        "Bada socho\n" dikhao
+    warna
+        "Chhota socho\n" dikhao
+    khatam
+khatam
+```

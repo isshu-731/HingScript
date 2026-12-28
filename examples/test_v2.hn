@@ -1,0 +1,66 @@
+"1. Hisaab: ", 10 + 5 * 2, " ", 7 % 3, "\n" dikhao
+
+naam mein "Ravi" rakho
+"2. Namaste ", naam, "\n" dikhao
+
+n mein 7 rakho
+agar n > 10 toh
+    "3. bada\n" dikhao
+warna agar n > 5 toh
+    "3. theek\n" dikhao
+warna
+    "3. chhota\n" dikhao
+khatam
+
+"4. " dikhao
+3 baar karo
+    "hi " dikhao
+khatam
+i mein 0 rakho
+jabtak sach karo
+    i mein i + 1 rakho
+    agar i == 2 toh agla khatam
+    agar i > 4 toh roko khatam
+    i, " " dikhao
+khatam
+[7, 8] mein har m
+    m, " " dikhao
+khatam
+"\n" dikhao
+
+kaam jod(a, b)
+    a + b wapas do
+khatam
+"5. ", jod(2, 3), "\n" dikhao
+
+score mein 10 yaad rakho
+score mein 25 rakho
+"6. ", score, " ", pehle_ka(score), " " dikhao
+score wapas_lo
+score, "\n" dikhao
+
+pi mein 3.14 pakka rakho
+koshish
+    pi mein 3 rakho
+pakdo e
+    "7. ", e, "\n" dikhao
+khatam
+
+health mein 100 had(0, 100) rakho
+health mein 150 rakho
+"8. ", health dikhao
+health mein health - 500 rakho
+" ", health, "\n" dikhao
+
+"9. " dikhao
+coins mein 0 nazar rakho
+coins mein 10 rakho
+
+kismat mein koi_bhi(1, 6) rakho
+"10. ", kismat >= 1 aur kismat <= 6, " ", ank("4") + 1, " ", shabd(5) + "x", " ", sabse_chhota(2, 9), " ", sabse_bada(2, 9), "\n" dikhao
+
+koshish
+    scor dikhao
+pakdo e
+    "11. ", e, "\n" dikhao
+khatam

@@ -7,7 +7,8 @@ enum class Op { PUSH, LOAD_GLOBAL, STORE_GLOBAL, LOAD_LOCAL, STORE_LOCAL,
                 ADD, SUB, MUL, DIV, MOD, EQ, NE, LT, GT, LE, GE,
                 POP, NEGATIVE, NOT, PRINT,
                 JUMP, JUMP_IF_FALSE, LIST, DICT, INDEX, SET_INDEX,
-                CALL, RETURN, TRY, END_TRY, THROW };
+                CALL, RETURN, TRY, END_TRY, THROW,
+                DECLARE, PREVIOUS, UNDO, COUNT };
 
 struct Function;
 
@@ -19,6 +20,8 @@ struct Instr {
     Value value;   // for PUSH
     size_t global = 0;           // global slot, used by LOAD_LOCAL
     const Function* fn = nullptr;  // for calling your own kaam
+    int flags = 0;                 // powers, used by DECLARE
+    bool local = false;            // is arg a local slot?
 };
 using Code = vector<Instr>;
 
@@ -26,6 +29,7 @@ struct Function {
     vector<size_t> params;  // slot of each parameter
     size_t locals = 0;      // how many slots it needs
     Code code;
+    vector<string> names;  // of the locals, for suggestions
 };
 
 using Slots = map<string, size_t>;  // variable name -> number
@@ -39,6 +43,7 @@ struct Program {
     Code main;
     map<string, Function> functions;
     size_t globals = 0;
+    vector<string> names;  // of the globals
 };
 
 struct Loop {
@@ -91,7 +96,7 @@ struct Compiler {
     }
     // find every variable a kaam creates, before compiling it
     void findLocals(const Node& n) {
-        if ((n.kind == "rakho" || n.kind == "har" || n.kind == "koshish")
+        if ((n.kind == "rakho" || n.kind == "declare" || n.kind == "har" || n.kind == "koshish")
             && !outer.count(n.text))
             slotOf(locals, n.text);
         for (const auto& k : n.kids) findLocals(*k);
@@ -120,6 +125,32 @@ struct Compiler {
         } else if (k == "rakho") {
             kids(n);
             store(n.text, line);
+        } else if (k == "declare") {
+            kids(n);
+            bool local = inKaam && !outer.count(n.text);
+            add(Op::DECLARE, line, n.text,
+                slotOf(local ? locals : globals, n.text));
+            code.back().flags = n.flags;
+            code.back().local = local;
+        } else if (k == "undo") {
+            bool local = inKaam && !outer.count(n.text);
+            if (local && !locals.count(n.text))
+                throw at(line) + "bahar wala badalna hai to 'bahar " + n.text +
+                    "' likho";
+            add(Op::UNDO, line, n.text,
+                slotOf(local ? locals : globals, n.text));
+            code.back().local = local;
+        } else if (k == "repeat") {
+            repeat(n);
+        } else if (k == "call" && n.text == "pehle_ka") {
+            if (n.kids.size() != 1 || n.kids[0]->kind != "name")
+                throw at(line) + "aise likho: pehle_ka(score)";
+            const string& var = n.kids[0]->text;
+            size_t g = slotOf(globals, var);
+            bool local = locals.count(var) > 0;
+            add(Op::PREVIOUS, line, var, local ? locals[var] : g);
+            code.back().global = g;
+            code.back().local = local;
         } else if (k == "set") {
             kids(n);
             add(Op::SET_INDEX, line);
@@ -228,6 +259,33 @@ struct Compiler {
         loops.pop_back();
     }
 
+    // n baar karo: a loop with a secret counter
+    void repeat(const Node& n) {
+        Loc line = n.loc;
+        string id = to_string(hidden++);
+        string times = "#times" + id, i = "#count" + id;
+        emit(*n.kids[0]);
+        add(Op::COUNT, line);
+        store(times, line);
+        add(Op::PUSH, line, "", 0, Value(0.0));
+        store(i, line);
+        size_t start = code.size();
+        load(i, line);
+        load(times, line);
+        add(Op::LT, line);
+        size_t exit = add(Op::JUMP_IF_FALSE, line);
+        loops.push_back({tries, {}, {}});
+        emit(*n.kids[1]);
+        size_t step = code.size();
+        load(i, line);
+        add(Op::PUSH, line, "", 0, Value(1.0));
+        add(Op::ADD, line);
+        store(i, line);
+        add(Op::JUMP, line, "", start);
+        here(exit);
+        finishLoop(step);
+    }
+
     // har x mein seq  is a jabtak loop with two secret variables
     void forLoop(const Node& n) {
         Loc line = n.loc;
@@ -261,6 +319,12 @@ struct Compiler {
     }
 };
 
+vector<string> namesOf(const Slots& slots) {
+    vector<string> names(slots.size());
+    for (const auto& pair : slots) names[pair.second] = pair.first;
+    return names;
+}
+
 // connect every call to its kaam, so the VM need not search by name
 void link(Code& code, const Program& program) {
     for (Instr& in : code) {
@@ -279,7 +343,7 @@ void compile(const Node& root, Program& program, Slots& globals,
             top.emit(*n);
             continue;
         }
-        if (builtinList().count(n->text) ||
+        if (builtinList().count(n->text) || n->text == "pehle_ka" ||
             (!interactive && program.functions.count(n->text)))
             throw at(n->loc) + "ye naam pehle se hai: " + n->text;
         Compiler inner{globals};
@@ -297,10 +361,12 @@ void compile(const Node& root, Program& program, Slots& globals,
         inner.add(Op::RETURN, n->loc);
         f.locals = inner.locals.size();
         f.code = inner.code;
+        f.names = namesOf(inner.locals);
         program.functions[n->text] = f;
     }
     program.main = top.code;
     program.globals = globals.size();
+    program.names = namesOf(globals);
     link(program.main, program);
     for (auto& pair : program.functions) link(pair.second.code, program);
 }
