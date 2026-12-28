@@ -17,13 +17,13 @@ khatam
     "hi " dikhao
 khatam
 i mein 0 rakho
-jabtak sach karo
+jabtak sach tabtak karo
     i mein i + 1 rakho
-    agar i == 2 toh agla khatam
+    agar i == 2 toh aage_badho khatam
     agar i > 4 toh roko khatam
     i, " " dikhao
 khatam
-[7, 8] mein har m
+[7, 8] mein har m ke liye
     m, " " dikhao
 khatam
 "\n" dikhao
@@ -35,12 +35,12 @@ khatam
 
 score mein 10 yaad rakho
 score mein 25 rakho
-"6. ", score, " ", pehle_ka(score), " " dikhao
-score wapas_lo
+"6. ", score, " ", pichla(score), " " dikhao
+score pehle_jaisa karo
 score, "\n" dikhao
 
 pi mein 3.14 pakka rakho
-koshish
+koshish karo
     pi mein 3 rakho
 pakdo e
     "7. ", e, "\n" dikhao
@@ -59,7 +59,7 @@ coins mein 10 rakho
 kismat mein koi_bhi(1, 6) rakho
 "10. ", kismat >= 1 aur kismat <= 6, " ", ank("4") + 1, " ", shabd(5) + "x", " ", sabse_chhota(2, 9), " ", sabse_bada(2, 9), "\n" dikhao
 
-koshish
+koshish karo
     scor dikhao
 pakdo e
     "11. ", e, "\n" dikhao

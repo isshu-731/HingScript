@@ -36,9 +36,11 @@ vector<Token> lex(const string& src, int file) {
         "sach", "jhooth",
         "koshish", "pakdo", "phenko", "bahar", "khali",
         "toh", "karo", "do", "wapas_lo", "khatam", "baar",
-        "yaad", "pakka", "nazar", "had"};
+        "yaad", "pakka", "nazar", "had",
+        "tabtak", "ke", "liye", "bahar_wala", "pehle_jaisa", "aage_badho"};
     vector<Token> out;
-    size_t i = 0;
+    // some editors put an invisible mark at the start of a file
+    size_t i = src.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3 : 0;
     int line = 1;
     auto digit = [&](size_t p) {
         return p < src.size() && isdigit((unsigned char)src[p]);
@@ -93,6 +95,11 @@ vector<Token> lex(const string& src, int file) {
         }
         else {
             string two = src.substr(i, 2);
+            if (two == "//")
+                throw at({file, line}) + "comment ke liye '#' use karo";
+            if (two == "+=" || two == "-=" || two == "*=" || two == "/=")
+                throw at({file, line}) + "'" + two +
+                    "' nahi, aise likho: x mein x " + two[0] + " 1 rakho";
             if (two == "==" || two == "!=" || two == ">=" || two == "<=") {
                 out.push_back({Type::SYMBOL, two, {file, line}});
                 i += 2;
@@ -100,7 +107,14 @@ vector<Token> lex(const string& src, int file) {
                 out.push_back({Type::SYMBOL, string(1, c), {file, line}});
                 i++;
             } else {
-                throw at({file, line}) + "anjaan character " + c;
+                string quote = src.substr(i, 3);
+                if (quote == "\xE2\x80\x9C" || quote == "\xE2\x80\x9D")
+                    throw at({file, line}) +
+                        "tedhe quotes nahi, seedha \" use karo";
+                size_t end = i + 1;  // take the whole letter, not one byte
+                while (end < src.size() && (src[end] & 0xC0) == 0x80) end++;
+                throw at({file, line}) + "anjaan character " +
+                    src.substr(i, end - i);
             }
         }
     }

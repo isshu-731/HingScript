@@ -71,7 +71,7 @@ Every ordinary store goes through `write()`:
 3. `yaad`: save the old value
 4. `nazar`: print the change
 
-`wapas_lo` takes the last value back out of the history.
+`pehle_jaisa karo` takes the last value back out of the history.
 
 ## Errors
 

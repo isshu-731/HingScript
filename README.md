@@ -32,7 +32,7 @@ g++ -O2 src/hing.cpp -o hing
 
 ```sh
 ./hing examples/test_v2.hn   # run a file
-./hing                       # type code live, 'band' to exit
+./hing                       # live mode, 'band' cancels a block or exits
 ```
 
 ## A taste
@@ -40,8 +40,8 @@ g++ -O2 src/hing.cpp -o hing
 ```hn
 score mein 10 yaad rakho
 score mein 25 rakho
-"Pehle: ", pehle_ka(score), "\n" dikhao
-score wapas_lo
+"Pehle: ", pichla(score), "\n" dikhao
+score pehle_jaisa karo
 "Ab: ", score, "\n" dikhao
 ```
 
@@ -52,11 +52,24 @@ Pehle: 10
 Ab: 10
 ```
 
+## Upgrading from 2.0
+
+| 2.0 | 2.1 |
+|---|---|
+| `jabtak x karo` | `jabtak x tabtak karo` |
+| `list mein har x` | `list mein har x ke liye` |
+| `koshish` | `koshish karo` |
+| `lao "file.hn"` | `"file.hn" lao` |
+| `bahar x` | `bahar_wala x` |
+| `pehle_ka(x)` | `pichla(x)` |
+| `x wapas_lo` | `x pehle_jaisa karo` |
+| `agla` | `aage_badho` |
+
 ## Upgrading from 1.x
 
-Version 2.0 is **not** backward compatible. Old programs need rewriting.
+Version 2 is **not** backward compatible. Old programs need rewriting.
 
-| 1.x | 2.0 |
+| 1.x | 2.x |
 |---|---|
 | `rakho x = 5` | `x mein 5 rakho` |
 | `dikhao x` | `x dikhao` |

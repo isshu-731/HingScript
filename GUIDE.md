@@ -1,4 +1,4 @@
-# HingScript 2.0 Guide
+# HingScript 2.1 Guide
 
 ## The one rule
 
@@ -73,14 +73,14 @@ The whole chain needs only one `khatam`.
 khatam
 
 i mein 0 rakho
-jabtak i < 10 karo
+jabtak i < 10 tabtak karo
     i mein i + 1 rakho
-    agar i == 2 toh agla khatam    # skip
+    agar i == 2 toh aage_badho khatam    # skip
     agar i > 4 toh roko khatam     # stop
     i, " " dikhao
 khatam
 
-["aam", "kela"] mein har fal
+["aam", "kela"] mein har fal ke liye
     fal, " " dikhao
 khatam
 ```
@@ -99,19 +99,20 @@ jod(2, 3), "\n" dikhao
 
 `wapas do` alone returns `khali`.
 
-Variables made inside a `kaam` stay inside it. It can read outside variables. To change one, say `bahar` first.
+Variables made inside a `kaam` stay inside it. It can read outside variables. To change one, say `bahar_wala` first.
 
 ```hn
 ginti mein 0 rakho
 
 kaam badhao()
-    bahar ginti
+    bahar_wala ginti
     ginti mein ginti + 1 rakho
 khatam
 
 badhao()
 ginti, "\n" dikhao
 ```
+Without `bahar_wala`, assigning to that name makes a new variable inside the `kaam`. The outside one stays unchanged and there is no error.
 
 ## Lists and dictionaries
 
@@ -126,7 +127,7 @@ nikalo(l), "\n" dikhao   # remove the last one
 
 d mein {"naam": "Ravi"} rakho
 d["umar"] mein 16 rakho
-d mein har k
+d mein har k ke liye
     k, ": ", d[k], "\n" dikhao
 khatam
 hai(d, "naam"), "\n" dikhao
@@ -141,18 +142,18 @@ Add these words before `rakho`. You can combine them.
 ```hn
 score mein 10 yaad rakho
 score mein 25 rakho
-pehle_ka(score), "\n" dikhao    # 10
-score wapas_lo                  # undo
+pichla(score), "\n" dikhao    # 10
+score pehle_jaisa karo          # undo
 score, "\n" dikhao              # 10
 ```
 
-`pehle_ka` gives `khali` if there is no old value yet. Writing `yaad rakho` again starts a fresh memory, so declare it once, outside loops.
+`pichla` gives `khali` if there is no old value yet. Writing `yaad rakho` again starts a fresh memory, so declare it once, outside loops.
 
 ### pakka: never changes
 
 ```hn
 pi mein 3.14 pakka rakho
-koshish
+koshish karo
     pi mein 3 rakho
 pakdo e
     e, "\n" dikhao
@@ -181,13 +182,13 @@ health, "\n" dikhao      # 0
 ```hn
 hp mein 100 yaad nazar had(0, 100) rakho
 hp mein hp - 30 rakho
-hp wapas_lo
+hp pehle_jaisa karo
 ```
 
 ## Errors
 
 ```hn
-koshish
+koshish karo
     "kuch galat hua" phenko
 pakdo e
     "Pakda: ", e, "\n" dikhao
@@ -205,7 +206,7 @@ A spelling mistake gets a suggestion:
 `lao` runs another file and makes its functions usable. The path starts from the current file's folder.
 
 ```text
-lao "helper.hn"
+"helper.hn" lao
 ```
 
 ## Built-in functions
@@ -240,9 +241,9 @@ lao "helper.hn"
 
 ## Special words
 
-`rakho dikhao mein agar toh warna khatam jabtak karo baar har roko agla kaam wapas do wapas_lo bahar aur ya nahi sach jhooth khali koshish pakdo phenko lao yaad pakka nazar had`
+`rakho dikhao mein agar toh warna khatam jabtak tabtak karo baar har ke liye roko aage_badho kaam wapas do pehle_jaisa bahar_wala aur ya nahi sach jhooth khali koshish pakdo phenko lao yaad pakka nazar had`
 
-These cannot be variable names.
+These cannot be variable names. The old words `agla`, `bahar` and `wapas_lo` are reserved too, so errors can show the new spelling.
 
 ## Example: guessing game
 
@@ -250,7 +251,7 @@ These cannot be variable names.
 jawab mein koi_bhi(1, 100) pakka rakho
 koshishein mein 0 rakho
 
-jabtak sach karo
+jabtak sach tabtak karo
     andaza mein ank(poocho("1 se 100: ")) rakho
     koshishein mein koshishein + 1 rakho
     agar andaza == jawab toh

@@ -98,7 +98,12 @@ Value callBuiltin(const string& fn, const List& a) {
         if (a[0].kind == Kind::NUMBER || a[0].kind == Kind::BOOL)
             return Value(a[0].num);
         double n;
-        if (!toNumber(str(a[0]), n)) throw "number nahi hai: " + str(a[0]);
+        string t = str(a[0]);
+        size_t from = t.find_first_not_of(" \t\r\n");
+        t = from == string::npos
+                ? ""
+                : t.substr(from, t.find_last_not_of(" \t\r\n") - from + 1);
+        if (!toNumber(t, n)) throw "number nahi hai: '" + str(a[0]) + "'";
         return Value(n);
     }
     if (fn == "shabd") return Value(show(a[0]));

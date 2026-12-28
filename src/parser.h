@@ -82,15 +82,18 @@ struct Parser {
 
     void program(Node& root) {
         while (peek().type != Type::END) {
-            if (match("lao")) import(root);
+            if (peek().type == Type::STRING && tokens[pos + 1].text == "lao" &&
+                tokens[pos + 1].type == Type::KEYWORD) {
+                import(root);
+            }
             else if (match("kaam")) root.kids.push_back(function());
             else root.kids.push_back(statement());
         }
     }
 
     void import(Node& root) {
-        if (peek().type != Type::STRING) fail("lao ke baad file ka naam do");
         string path = next().text;
+        next();  // the word "lao"
         if (!path.empty() && path[0] != '/') path = folder + path;
         if (!loaded.insert(path).second) return;
         size_t slash = path.rfind('/');
@@ -99,7 +102,7 @@ struct Parser {
         try {
             source = readFile(path);
         } catch (const string& error) {
-            fail(error);
+            throw at(tokens[pos - 1].loc) + error;
         }
         Parser other{lex(source, addFile(path)), dir, loaded};
         other.program(root);
@@ -148,7 +151,8 @@ struct Parser {
         expect("toh");
         node->kids.push_back(body(opener, "khatam", "warna"));
         if (match("warna")) {
-            if (match("agar")) {
+            if (check("agar") && peek().loc.line == tokens[pos - 1].loc.line) {
+                pos++;
                 Ptr inner = make("block");
                 inner->kids.push_back(condition());  // it eats the khatam
                 node->kids.push_back(move(inner));
@@ -173,12 +177,14 @@ struct Parser {
         if (match("jabtak")) {
             Ptr node = make("jabtak");
             node->kids.push_back(expression());
+            expect("tabtak");
             expect("karo");
             finish(*node, first);
             return node;
         }
-        if (match("koshish")) {  // koshish ... pakdo e ... khatam
+        if (match("koshish")) {  // koshish karo ... pakdo e ... khatam
             noBraces();
+            expect("karo");
             Ptr node = make("koshish");
             node->kids.push_back(body(first, "pakdo"));
             expect("pakdo");
@@ -187,8 +193,11 @@ struct Parser {
             return node;
         }
         if (match("roko")) return make("roko");
-        if (match("agla")) return make("agla");
-        if (match("bahar")) {
+        if (match("aage_badho")) return make("agla");
+        if (check("agla")) fail("ab 'agla' nahi, 'aage_badho' likho");
+        if (check("bahar")) fail("ab 'bahar x' nahi, 'bahar_wala x' likho");
+        if (check("lao")) fail("aise likho: \"file.hn\" lao");
+        if (match("bahar_wala")) {
             string var = name();
             return make("bahar", var);
         }
@@ -196,10 +205,11 @@ struct Parser {
             if (!match("do")) fail("aise likho: x wapas do");
             return make("wapas");
         }
-        if (check("wapas_lo")) fail("aise likho: score wapas_lo");
+        if (check("wapas_lo") || check("pehle_jaisa"))
+            fail("aise likho: score pehle_jaisa karo");
         if (check("phenko")) fail("aise likho: \"gadbad\" phenko");
         if (peek().text == "har" && tokens[pos + 1].type == Type::NAME)
-            fail("aise likho: list mein har x");
+            fail("aise likho: list mein har x ke liye");
         if (check("rakho") || check("dikhao"))
             fail("v2.0 mein kaam aakhir mein aata hai: 'x mein 5 rakho', "
                  "'x dikhao'");
@@ -213,10 +223,13 @@ struct Parser {
         Ptr value = expression();
         if (match("mein")) {
             if (match("har")) {  // list mein har x
+                Token opener = tokens[pos - 1];
                 string var = name();
                 Ptr node = make("har", var);
                 node->kids.push_back(move(value));
-                finish(*node, tokens[pos - 2]);
+                expect("ke");
+                expect("liye");
+                finish(*node, opener);
                 return node;
             }
             return assignment(move(value));
@@ -228,7 +241,7 @@ struct Parser {
             expect("dikhao");
             return node;
         }
-        if (match("wapas")) {
+        if (sameLine("wapas")) {
             expect("do");
             Ptr node = make("wapas");
             node->kids.push_back(move(value));
@@ -239,8 +252,13 @@ struct Parser {
             node->kids.push_back(move(value));
             return node;
         }
-        if (match("wapas_lo")) {
-            if (value->kind != "name") fail("wapas_lo se pehle variable likho");
+        if (check("wapas_lo"))
+            fail("ab 'wapas_lo' nahi, 'pehle_jaisa karo' likho");
+        if (check("lao")) fail("lao sirf block ke bahar likho");
+        if (match("pehle_jaisa")) {
+            if (value->kind != "name")
+                fail("pehle_jaisa se pehle variable likho");
+            expect("karo");
             return make("undo", value->text);
         }
         if (match("baar")) {  // 3 baar karo
@@ -257,6 +275,13 @@ struct Parser {
             return node;
         }
         if (check("=")) fail("'=' nahi, aise likho: x mein 5 rakho");
+        string small = first.text;
+        for (char& c : small) c = tolower((unsigned char)c);
+        static const set<string> openers = {"agar", "jabtak", "warna", "khatam",
+                                            "kaam", "koshish", "roko"};
+        if (small != first.text && openers.count(small))
+            throw at(first.loc) + "'" + first.text + "' nahi, chhote akshar mein '" +
+                small + "' likho";
         throw at(first.loc) + "baat adhoori hai: aakhir mein 'dikhao' ya "
                               "'mein ... rakho' jaisa kaam likho";
     }

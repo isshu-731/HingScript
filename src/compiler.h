@@ -135,16 +135,16 @@ struct Compiler {
         } else if (k == "undo") {
             bool local = inKaam && !outer.count(n.text);
             if (local && !locals.count(n.text))
-                throw at(line) + "bahar wala badalna hai to 'bahar " + n.text +
+                throw at(line) + "bahar wala badalna hai to 'bahar_wala " + n.text +
                     "' likho";
             add(Op::UNDO, line, n.text,
                 slotOf(local ? locals : globals, n.text));
             code.back().local = local;
         } else if (k == "repeat") {
             repeat(n);
-        } else if (k == "call" && n.text == "pehle_ka") {
+        } else if (k == "call" && n.text == "pichla") {
             if (n.kids.size() != 1 || n.kids[0]->kind != "name")
-                throw at(line) + "aise likho: pehle_ka(score)";
+                throw at(line) + "aise likho: pichla(score)";
             const string& var = n.kids[0]->text;
             size_t g = slotOf(globals, var);
             bool local = locals.count(var) > 0;
@@ -216,7 +216,8 @@ struct Compiler {
         } else if (k == "har") {
             forLoop(n);
         } else if (k == "roko" || k == "agla") {
-            if (loops.empty()) throw at(line) + k + " sirf loop ke andar";
+            if (loops.empty()) throw at(line) + (k == "agla" ? "aage_badho" : "roko") +
+                    " sirf loop ke andar";
             // leaving the loop also leaves any koshish inside it
             for (int t = loops.back().tries; t < tries; t++)
                 add(Op::END_TRY, line);
@@ -244,7 +245,7 @@ struct Compiler {
             add(Op::RETURN, line);
         } else if (k == "bahar") {
             // no bytecode needed, it only changes where rakho stores
-            if (!inKaam) throw at(line) + "bahar sirf kaam ke andar";
+            if (!inKaam) throw at(line) + "bahar_wala sirf kaam ke andar";
         } else if (k == "kaam") {
             throw at(line) + "kaam yahan nahi ban sakta";
         } else {  // + - * / % == != < > <= >=
@@ -343,7 +344,7 @@ void compile(const Node& root, Program& program, Slots& globals,
             top.emit(*n);
             continue;
         }
-        if (builtinList().count(n->text) || n->text == "pehle_ka" ||
+        if (builtinList().count(n->text) || n->text == "pichla" ||
             (!interactive && program.functions.count(n->text)))
             throw at(n->loc) + "ye naam pehle se hai: " + n->text;
         Compiler inner{globals};

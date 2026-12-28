@@ -67,7 +67,9 @@ struct VM {
             if (op == Op::GE) { a = Value::boolean(s >= t); return; }
         }
         if (a.kind != Kind::NUMBER || b.kind != Kind::NUMBER)
-            fail("is hisaab ke liye do number chahiye");
+            fail(op == Op::ADD && (a.kind == Kind::TEXT || b.kind == Kind::TEXT)
+                     ? "text ke saath jodne ke liye shabd() lagao"
+                     : "is hisaab ke liye do number chahiye");
         double x = a.num, y = b.num;
         if ((op == Op::DIV || op == Op::MOD) && y == 0)
             fail("zero se divide nahi kar sakte");
@@ -218,7 +220,7 @@ struct VM {
                 for (const auto& pair : builtinList())
                     known.push_back(pair.first);
                 static const map<string, string> renamed = {
-                    {"number", "ank"}, {"text", "shabd"},
+                    {"number", "ank"}, {"text", "shabd"}, {"pehle_ka", "pichla"},
                     {"random", "koi_bhi"}, {"min", "sabse_chhota"},
                     {"max", "sabse_bada"}};
                 if (renamed.count(in.name))
@@ -230,7 +232,9 @@ struct VM {
             try {
                 stack.push_back(callBuiltin(in.name, args));
             } catch (const string& error) {
-                fail(error);  // add the file and line
+                // add the kaam's name, unless the message has it already
+                fail(error.rfind(in.name, 0) == 0 ? error
+                                                  : in.name + ": " + error);
             }
             if (in.name == "poocho") midLine = false;
             return;
